@@ -9,4 +9,4 @@ Description: Disable CLTM (Comfort Long-Term Monitoring) thermal management stat
  This tweak disables the CLTM State indicator in Hardware Temperature section.
  Shows "Using CLTMv2" and similar states will be disabled.
  Supported: iOS 15.0 - 17.0
-Homepage: https://github.com/thermal/cltm-disabler
+Homepage: https://github.com/duchaivcyv-design/cltm-disabler
