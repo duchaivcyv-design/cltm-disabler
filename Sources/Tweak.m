@@ -117,9 +117,28 @@ static void init(void) {
     // ==================== UNIVERSAL APPROACH ====================
     // Enumerate ALL loaded classes and hook any with CLTM/Thermal/Battery keywords
     
-    int numClasses = objc_getClassCount();
+    // Get class count by calling with NULL buffer
+    int numClasses = objc_getClassList(NULL, 0);
+    if (numClasses <= 0) {
+        os_log(logger, "ERROR: No classes found");
+        return;
+    }
+    
     Class *allClasses = malloc(sizeof(Class) * numClasses);
-    objc_getClassList(allClasses, numClasses);
+    if (!allClasses) {
+        os_log(logger, "ERROR: malloc failed");
+        return;
+    }
+    
+    // Get actual classes
+    int actualCount = objc_getClassList(allClasses, numClasses);
+    if (actualCount <= 0) {
+        os_log(logger, "ERROR: Failed to get classes");
+        free(allClasses);
+        return;
+    }
+    
+    numClasses = actualCount;
     
     os_log(logger, "Scanning %d classes for CLTM-related methods...", numClasses);
     
