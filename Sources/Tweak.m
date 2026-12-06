@@ -1,6 +1,10 @@
 #import <objc/runtime.h>
 #import <os/log.h>
 #import <dlfcn.h>
+#import <Foundation/Foundation.h>
+
+// MobileSubstrate hook functions
+extern void MSHookMessageEx(Class _class, SEL sel, IMP replacement, IMP *result);
 
 static os_log_t logger;
 
@@ -46,10 +50,10 @@ static void init(void) {
     logger = os_log_create("com.thermal.cltm.disabler", "Tweak");
     os_log(logger, "CLTM Disabler tweak loaded - LurosLoaded %s", LUROS_BUILD_ID);
     
-    // Try hooking ThermalMonitor main classes
-    Class ThermalManager = NSClassFromString(@"ThermalManager");
-    Class TMMThermalMonitor = NSClassFromString(@"TMMThermalMonitor");
-    Class CLTMManager = NSClassFromString(@"CLTMManager");
+    // Try hooking ThermalMonitor main classes using objc_getClass
+    Class ThermalManager = objc_getClass("ThermalManager");
+    Class TMMThermalMonitor = objc_getClass("TMMThermalMonitor");
+    Class CLTMManager = objc_getClass("CLTMManager");
     
     // Hook ThermalManager methods
     if (ThermalManager) {
@@ -68,7 +72,7 @@ static void init(void) {
                 os_log(logger, "Hooking %s", sel_getName(selectors[i]));
                 MSHookMessageEx(ThermalManager, selectors[i], 
                                (IMP)Hooked_setCLTMMonitoringEnabled, 
-                               (IMP*)&Original_setCLTMMonitoringEnabled);
+                               &Original_setCLTMMonitoringEnabled);
             }
         }
     }
@@ -78,13 +82,13 @@ static void init(void) {
         os_log(logger, "Found CLTMManager, hooking init");
         MSHookMessageEx(CLTMManager, @selector(init), 
                        (IMP)Hooked_initializeCLTM, 
-                       (IMP*)&Original_initializeCLTM);
+                       &Original_initializeCLTM);
         
         Method getMethod = class_getInstanceMethod(CLTMManager, @selector(enabled));
         if (getMethod) {
             MSHookMessageEx(CLTMManager, @selector(enabled), 
                            (IMP)Hooked_getCLTMState, 
-                           (IMP*)&Original_getCLTMState);
+                           &Original_getCLTMState);
         }
     }
     
@@ -104,10 +108,11 @@ static void init(void) {
                 os_log(logger, "Hooking TMMThermalMonitor %s", sel_getName(tmSelectors[i]));
                 MSHookMessageEx(TMMThermalMonitor, tmSelectors[i], 
                                (IMP)Hooked_setCLTMMonitoringEnabled, 
-                               (IMP*)&Original_setCLTMMonitoringEnabled);
+                               &Original_setCLTMMonitoringEnabled);
             }
         }
     }
     
     os_log(logger, "CLTM Disabler initialization complete");
 }
+
