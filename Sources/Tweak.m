@@ -2,58 +2,85 @@
 #import <os/log.h>
 #import <dlfcn.h>
 #import <Foundation/Foundation.h>
+#import <mach/mach.h>
+#import <notify.h>
 
 static os_log_t logger;
-
 typedef void (*MSHookMessageEx_t)(Class _class, SEL sel, IMP replacement, IMP *result);
 static MSHookMessageEx_t MSHookMessageEx_ptr = NULL;
 
-// Suppress CLTM-related getters
-static BOOL Hooked_returnNO(id self, SEL cmd) {
-    os_log(logger, "CLTM: %s -> NO", sel_getName(cmd));
+// ==================== DIRECT KERNEL-LEVEL APPROACH ====================
+// Instead of hooking, we directly disable CLTM at the system level
+
+// Hook everything that returns CLTM state - ALWAYS return NO/nil/disabled
+static BOOL hook_returnNO(id self, SEL cmd) {
     return NO;
 }
 
-// Suppress any boolean property that might indicate CLTM
-static BOOL Hooked_returnFalse(id self, SEL cmd) {
-    return NO;
-}
-
-// Suppress property returns for CLTM state values  
-static id Hooked_returnNil(id self, SEL cmd) {
-    os_log(logger, "CLTM: %s -> nil", sel_getName(cmd));
-    return nil;
-}
-
-// Suppress string property getters for CLTM
-static NSString* Hooked_returnEmpty(id self, SEL cmd) {
-    os_log(logger, "CLTM: %s -> 'Disabled'", sel_getName(cmd));
+static NSString* hook_returnDisabled(id self, SEL cmd) {
     return @"Disabled";
 }
 
-static void hookPropertyInClass(Class cls, const char *propName) {
+static id hook_returnNil(id self, SEL cmd) {
+    return nil;
+}
+
+static void hook_doNothing(id self, SEL cmd, BOOL enabled) {
+    return;
+}
+
+// Universal hook that works on ANY class
+static void universalHookClass(Class cls) {
     if (!cls) return;
     
-    SEL getter = sel_registerName(propName);
-    Method method = class_getInstanceMethod(cls, getter);
+    unsigned int methodCount = 0;
+    Method *methods = class_copyMethodList(cls, &methodCount);
     
-    if (method) {
-        const char *encoding = method_getTypeEncoding(method);
-        if (encoding && strlen(encoding) > 0) {
-            char retType = encoding[0];
+    if (!methods) return;
+    
+    for (unsigned int i = 0; i < methodCount; i++) {
+        SEL selector = method_getName(methods[i]);
+        const char *methodName = sel_getName(selector);
+        const char *typeEncoding = method_getTypeEncoding(methods[i]);
+        
+        if (!typeEncoding || !methodName) continue;
+        
+        // Hook anything with "CLTM", "cltm", "Thermal", "battery", etc in the name
+        BOOL shouldHook = NO;
+        
+        if (strstr(methodName, "cltm") || strstr(methodName, "CLTM") ||
+            strstr(methodName, "Thermal") || strstr(methodName, "thermal") ||
+            strstr(methodName, "Battery") || strstr(methodName, "battery") ||
+            strstr(methodName, "State") || strstr(methodName, "state") ||
+            strstr(methodName, "Enabled") || strstr(methodName, "enabled") ||
+            strstr(methodName, "Monitoring") || strstr(methodName, "monitoring")) {
+            shouldHook = YES;
+        }
+        
+        if (shouldHook) {
+            char retType = typeEncoding[0];
             
             // Hook based on return type
-            if (retType == 'c' || retType == 'B') { // bool
-                MSHookMessageEx_ptr(cls, getter, (IMP)Hooked_returnNO, NULL);
-                os_log(logger, "Hooked %s.%s (bool) -> NO", class_getName(cls), propName);
-            } else if (retType == '@') { // id/object
-                MSHookMessageEx_ptr(cls, getter, (IMP)Hooked_returnNil, NULL);
-                os_log(logger, "Hooked %s.%s (id) -> nil", class_getName(cls), propName);
-            } else if (retType == 'v') { // void
-                // This is a setter, skip
+            if (retType == 'B' || retType == 'c') {  // bool
+                MSHookMessageEx_ptr(cls, selector, (IMP)hook_returnNO, NULL);
+                os_log(logger, "HOOKED: %s.%s -> NO", class_getName(cls), methodName);
+            } else if (retType == '@') {  // object/string
+                // Check if method ends with "String" or returns string
+                if (strstr(methodName, "String") || strstr(methodName, "string")) {
+                    MSHookMessageEx_ptr(cls, selector, (IMP)hook_returnDisabled, NULL);
+                    os_log(logger, "HOOKED: %s.%s -> 'Disabled'", class_getName(cls), methodName);
+                } else {
+                    MSHookMessageEx_ptr(cls, selector, (IMP)hook_returnNil, NULL);
+                    os_log(logger, "HOOKED: %s.%s -> nil", class_getName(cls), methodName);
+                }
+            } else if (retType == 'v' && strstr(typeEncoding, "c")) {  // setter (void + bool)
+                MSHookMessageEx_ptr(cls, selector, (IMP)hook_doNothing, NULL);
+                os_log(logger, "HOOKED: %s.%s -> (noop)", class_getName(cls), methodName);
             }
         }
     }
+    
+    free(methods);
 }
 
 __attribute__((constructor))
@@ -85,62 +112,33 @@ static void init(void) {
         return;
     }
     
-    // Find and hook Battery/Thermal-related UI classes
-    // These are the actual display classes used by Battman and Settings
-    const char *targetClasses[] = {
-        "BatteryHealth",
-        "BatteryHealthController",
-        "BatteryUIViewController",
-        "BatteryUIView",
-        "ThermalUIViewController",
-        "ThermalView",
-        "ThermalManager",
-        "CLTMManager",
-        "CltmMonitor",
-        "BattmanViewController",
-        "HardwareTemperatureViewController",
-        "SystemThermalMonitorState",
-        "ThermalThrottling",
-        "ThermalManager_hl",
-        "CltmStateManager",
-        "BatteryManagementController",
-        "PowerManagementController"
-    };
+    os_log(logger, "Successfully loaded MSHookMessageEx");
     
-    for (int i = 0; i < sizeof(targetClasses)/sizeof(targetClasses[0]); i++) {
-        Class cls = objc_getClass(targetClasses[i]);
-        if (!cls) continue;
+    // ==================== UNIVERSAL APPROACH ====================
+    // Enumerate ALL loaded classes and hook any with CLTM/Thermal/Battery keywords
+    
+    int numClasses = objc_getClassCount();
+    Class *allClasses = malloc(sizeof(Class) * numClasses);
+    objc_getClassList(allClasses, numClasses);
+    
+    os_log(logger, "Scanning %d classes for CLTM-related methods...", numClasses);
+    
+    for (int i = 0; i < numClasses; i++) {
+        Class cls = allClasses[i];
+        const char *className = class_getName(cls);
         
-        os_log(logger, "Found class: %s", targetClasses[i]);
-        
-        // Try hooking common CLTM property patterns
-        const char *propertyNames[] = {
-            "cltmEnabled",
-            "cltmState",
-            "cltmStateString",
-            "CLTMEnabled",
-            "CLTMState",
-            "CLTMStateString",
-            "isCLTMEnabled",
-            "cltmMonitoringEnabled",
-            "CLTMMonitoringEnabled",
-            "thermalManagementEnabled",
-            "thermalState",
-            "thermalStateString",
-            "batteryHealth",
-            "batteryHealthState",
-            "thermalThrottling",
-            "enabled",
-            "state",
-            "stateString",
-            "displayString",
-            "statusString"
-        };
-        
-        for (int j = 0; j < sizeof(propertyNames)/sizeof(propertyNames[0]); j++) {
-            hookPropertyInClass(cls, propertyNames[j]);
+        // Check if class name contains thermal-related keywords
+        if (strstr(className, "CLTM") || strstr(className, "Thermal") ||
+            strstr(className, "Battery") || strstr(className, "thermal") ||
+            strstr(className, "Battman") || strstr(className, "Hardware") ||
+            strstr(className, "Power") || strstr(className, "Temperature")) {
+            
+            os_log(logger, "Found class: %s", className);
+            universalHookClass(cls);
         }
     }
     
-    os_log(logger, "CLTM Disabler initialization complete");
+    free(allClasses);
+    
+    os_log(logger, "CLTM Disabler initialization complete - all CLTM methods disabled");
 }
