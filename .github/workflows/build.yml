@@ -25,7 +25,7 @@ jobs:
       - name: Setup build environment
         run: |
           # Install dependencies
-          brew install ldid
+          brew install ldid dpkg
           
           # Try to get Xcode's iOS SDK first
           echo "Checking Xcode iOS SDKs..."
