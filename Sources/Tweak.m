@@ -2,104 +2,56 @@
 #import <os/log.h>
 #import <dlfcn.h>
 #import <Foundation/Foundation.h>
-#import <notify.h>
 
 static os_log_t logger;
 
-// MobileSubstrate hook - will be loaded dynamically
 typedef void (*MSHookMessageEx_t)(Class _class, SEL sel, IMP replacement, IMP *result);
 static MSHookMessageEx_t MSHookMessageEx_ptr = NULL;
 
-// Original method storage
-static BOOL (*Original_enabled)(id self, SEL cmd) = NULL;
-static BOOL (*Original_cltmEnabled)(id self, SEL cmd) = NULL;
-static void (*Original_setCLTMEnabled)(id self, SEL cmd, BOOL enabled) = NULL;
-
-// Hook: Return NO (disabled) for any method checking CLTM status
+// Suppress CLTM-related getters
 static BOOL Hooked_returnNO(id self, SEL cmd) {
-    os_log(logger, "CLTM: %s called, returning NO", sel_getName(cmd));
+    os_log(logger, "CLTM: %s -> NO", sel_getName(cmd));
     return NO;
 }
 
-// Hook: Suppress any attempts to enable CLTM
-static void Hooked_suppressEnable(id self, SEL cmd, BOOL enabled) {
-    os_log(logger, "CLTM: %s called with %d, forcing NO", sel_getName(cmd), enabled);
-    // Don't call original - force disabled
-    return;
+// Suppress any boolean property that might indicate CLTM
+static BOOL Hooked_returnFalse(id self, SEL cmd) {
+    return NO;
 }
 
-// Find and hook all CLTM-related methods in a class
-static void hookAllCLTMMethodsInClass(Class cls) {
+// Suppress property returns for CLTM state values  
+static id Hooked_returnNil(id self, SEL cmd) {
+    os_log(logger, "CLTM: %s -> nil", sel_getName(cmd));
+    return nil;
+}
+
+// Suppress string property getters for CLTM
+static NSString* Hooked_returnEmpty(id self, SEL cmd) {
+    os_log(logger, "CLTM: %s -> 'Disabled'", sel_getName(cmd));
+    return @"Disabled";
+}
+
+static void hookPropertyInClass(Class cls, const char *propName) {
     if (!cls) return;
     
-    const char *className = class_getName(cls);
-    os_log(logger, "Hooking class: %s", className);
+    SEL getter = sel_registerName(propName);
+    Method method = class_getInstanceMethod(cls, getter);
     
-    // Target method names that indicate CLTM functionality
-    const char *targetMethods[] = {
-        "enabled",
-        "cltmEnabled",
-        "CLTMEnabled",
-        "isCLTMEnabled",
-        "setCLTMEnabled:",
-        "cltmMonitoringEnabled",
-        "CLTMMonitoringEnabled",
-        "isCLTMMonitoringEnabled",
-        "setCLTMMonitoringEnabled:",
-        "CLTMInitialized",
-        "cltmInitialized",
-        "getCLTMState",
-        "CLTMState",
-        "cltmState",
-        "thermalManagementEnabled",
-        "setThermalManagementEnabled:"
-    };
-    
-    for (int i = 0; i < sizeof(targetMethods)/sizeof(targetMethods[0]); i++) {
-        SEL sel = sel_registerName(targetMethods[i]);
-        Method method = class_getInstanceMethod(cls, sel);
-        
-        if (method) {
-            const char *typeEncoding = method_getTypeEncoding(method);
-            os_log(logger, "Found method: %s (%s)", targetMethods[i], typeEncoding);
+    if (method) {
+        const char *encoding = method_getTypeEncoding(method);
+        if (encoding && strlen(encoding) > 0) {
+            char retType = encoding[0];
             
-            // Check if it's a getter (returns BOOL) or setter (takes BOOL)
-            if (typeEncoding && strlen(typeEncoding) > 1) {
-                char returnType = typeEncoding[0];
-                
-                if (returnType == 'c' || returnType == 'B') { // char or bool getter
-                    MSHookMessageEx_ptr(cls, sel, (IMP)Hooked_returnNO, NULL);
-                    os_log(logger, "Hooked getter: %s to return NO", targetMethods[i]);
-                } else if (returnType == 'v') { // void setter
-                    MSHookMessageEx_ptr(cls, sel, (IMP)Hooked_suppressEnable, NULL);
-                    os_log(logger, "Hooked setter: %s to suppress", targetMethods[i]);
-                }
+            // Hook based on return type
+            if (retType == 'c' || retType == 'B') { // bool
+                MSHookMessageEx_ptr(cls, getter, (IMP)Hooked_returnNO, NULL);
+                os_log(logger, "Hooked %s.%s (bool) -> NO", class_getName(cls), propName);
+            } else if (retType == '@') { // id/object
+                MSHookMessageEx_ptr(cls, getter, (IMP)Hooked_returnNil, NULL);
+                os_log(logger, "Hooked %s.%s (id) -> nil", class_getName(cls), propName);
+            } else if (retType == 'v') { // void
+                // This is a setter, skip
             }
-        }
-    }
-}
-
-// Try to find classes by common naming patterns
-static void findAndHookClasses(void) {
-    const char *classNames[] = {
-        "ThermalManager",
-        "CLTMManager",
-        "TMMThermalMonitor",
-        "ThermalMonitorManager",
-        "ThermalManagerDaemon",
-        "CltmManager",
-        "CltmMonitor",
-        "ThermalMonitorDaemon",
-        "TMMManager",
-        "ThermalManagement",
-        "ThermalManagementController"
-    };
-    
-    for (int i = 0; i < sizeof(classNames)/sizeof(classNames[0]); i++) {
-        Class cls = objc_getClass(classNames[i]);
-        if (cls) {
-            os_log(logger, "Found class: %s", classNames[i]);
-            hookAllCLTMMethodsInClass(cls);
         }
     }
 }
@@ -122,21 +74,73 @@ static void init(void) {
     }
     
     if (!substrate) {
-        os_log(logger, "ERROR: Failed to load MobileSubstrate framework");
+        os_log(logger, "ERROR: Cannot load MobileSubstrate");
         return;
     }
     
     MSHookMessageEx_ptr = (MSHookMessageEx_t)dlsym(substrate, "MSHookMessageEx");
     if (!MSHookMessageEx_ptr) {
-        os_log(logger, "ERROR: Failed to load MSHookMessageEx");
+        os_log(logger, "ERROR: Cannot load MSHookMessageEx");
         dlclose(substrate);
         return;
     }
     
-    os_log(logger, "Successfully loaded MSHookMessageEx");
+    // Find and hook Battery/Thermal-related UI classes
+    // These are the actual display classes used by Battman and Settings
+    const char *targetClasses[] = {
+        "BatteryHealth",
+        "BatteryHealthController",
+        "BatteryUIViewController",
+        "BatteryUIView",
+        "ThermalUIViewController",
+        "ThermalView",
+        "ThermalManager",
+        "CLTMManager",
+        "CltmMonitor",
+        "BattmanViewController",
+        "HardwareTemperatureViewController",
+        "SystemThermalMonitorState",
+        "ThermalThrottling",
+        "ThermalManager_hl",
+        "CltmStateManager",
+        "BatteryManagementController",
+        "PowerManagementController"
+    };
     
-    // Try to find and hook all CLTM-related classes
-    findAndHookClasses();
+    for (int i = 0; i < sizeof(targetClasses)/sizeof(targetClasses[0]); i++) {
+        Class cls = objc_getClass(targetClasses[i]);
+        if (!cls) continue;
+        
+        os_log(logger, "Found class: %s", targetClasses[i]);
+        
+        // Try hooking common CLTM property patterns
+        const char *propertyNames[] = {
+            "cltmEnabled",
+            "cltmState",
+            "cltmStateString",
+            "CLTMEnabled",
+            "CLTMState",
+            "CLTMStateString",
+            "isCLTMEnabled",
+            "cltmMonitoringEnabled",
+            "CLTMMonitoringEnabled",
+            "thermalManagementEnabled",
+            "thermalState",
+            "thermalStateString",
+            "batteryHealth",
+            "batteryHealthState",
+            "thermalThrottling",
+            "enabled",
+            "state",
+            "stateString",
+            "displayString",
+            "statusString"
+        };
+        
+        for (int j = 0; j < sizeof(propertyNames)/sizeof(propertyNames[0]); j++) {
+            hookPropertyInClass(cls, propertyNames[j]);
+        }
+    }
     
     os_log(logger, "CLTM Disabler initialization complete");
 }
