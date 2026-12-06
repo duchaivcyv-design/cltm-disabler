@@ -1,0 +1,218 @@
+name: Build CLTM Disabler
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        bootstrap: [roothide, rootless]
+        include:
+          - bootstrap: roothide
+            arch: arm64e
+          - bootstrap: rootless
+            arch: "arm64 arm64e"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup build environment
+        run: |
+          # Install dependencies
+          brew install ldid
+          
+          # Download iOS SDK 17.5
+          SDK_VERSION="17.5"
+          SDK_DIR="/tmp/iPhoneOS-SDK"
+          mkdir -p "$SDK_DIR"
+          
+          # Using OwnGoal iOS SDKs
+          SDK_URL="https://github.com/1103945342/iOS-SDKs/releases/download/17.5/iPhoneOS17.5.sdk.tar.xz"
+          
+          echo "Downloading iOS ${SDK_VERSION} SDK..."
+          curl -L -o /tmp/sdk.tar.xz "$SDK_URL" || {
+            # Fallback to zip if tar.xz fails
+            SDK_URL="https://github.com/1103945342/iOS-SDKs/releases/download/17.5/iPhoneOS17.5.sdk.zip"
+            curl -L -o /tmp/sdk.zip "$SDK_URL"
+            unzip -q /tmp/sdk.zip -d "$SDK_DIR"
+          } || {
+            # Another fallback
+            tar -xJ -f /tmp/sdk.tar.xz -C "$SDK_DIR"
+          }
+          
+          SDKROOT="$SDK_DIR/iPhoneOS${SDK_VERSION}.sdk"
+          if [ ! -d "$SDKROOT" ]; then
+            # Find the actual SDK directory
+            SDKROOT=$(find "$SDK_DIR" -name "*.sdk" -type d | head -1)
+          fi
+          
+          echo "SDKROOT=$SDKROOT" >> $GITHUB_ENV
+
+      - name: Create staging directory
+        run: |
+          mkdir -p stage/DEBIAN
+          mkdir -p "stage/Library/MobileSubstrate/DynamicLibraries"
+
+      - name: Compile tweak (${{ matrix.bootstrap }})
+        env:
+          BOOTSTRAP: ${{ matrix.bootstrap }}
+        run: |
+          ARCHS="${{ matrix.arch }}"
+          STAGE_DIR="stage"
+          TEMP_DYLIBS=""
+          
+          for ARCH in $ARCHS; do
+            TEMP_DYLIB="build-${ARCH}.dylib"
+            echo "Compiling for $ARCH..."
+            
+            clang -arch "$ARCH" \
+              -isysroot "$SDKROOT" \
+              -miphoneos-version-min=15.0 \
+              -fPIC \
+              -fvisibility=hidden \
+              -O2 \
+              -Wall \
+              -DLUROS_BOOTSTRAP_$(echo "${{ matrix.bootstrap }}" | tr a-z A-Z)=1 \
+              -DLUROS_BUILD_ID="\"gh-${{ github.run_id }}\"" \
+              -DLUROS_PACKAGE_ID="\"com.thermal.cltm.disabler\"" \
+              -shared \
+              -framework Foundation \
+              -o "$TEMP_DYLIB" \
+              Sources/Tweak.m
+            
+            TEMP_DYLIBS="$TEMP_DYLIBS $TEMP_DYLIB"
+          done
+          
+          # If multiple archs, lipo them
+          ARCH_COUNT=$(echo $ARCHS | wc -w)
+          if [ "$ARCH_COUNT" -gt 1 ]; then
+            echo "Creating universal binary with lipo..."
+            lipo -create $TEMP_DYLIBS -output "$STAGE_DIR/Library/MobileSubstrate/DynamicLibraries/CLTMDisabler.dylib"
+          else
+            # Single arch - just move it
+            mv $(echo $TEMP_DYLIBS | awk '{print $1}') "$STAGE_DIR/Library/MobileSubstrate/DynamicLibraries/CLTMDisabler.dylib"
+          fi
+          
+          # Cleanup temps
+          rm -f build-*.dylib
+          
+          # Sign dylib
+          echo "Signing dylib..."
+          ldid -S "$STAGE_DIR/Library/MobileSubstrate/DynamicLibraries/CLTMDisabler.dylib"
+
+      - name: Create control file
+        env:
+          BOOTSTRAP: ${{ matrix.bootstrap }}
+        run: |
+          STAGE_DIR="stage"
+          ARCH_VAL="${{ matrix.arch }}"
+          
+          # Determine package architecture
+          if [ "${{ matrix.bootstrap }}" = "roothide" ]; then
+            PKG_ARCH="iphoneos-arm64e"
+          else
+            PKG_ARCH="iphoneos-arm64"
+          fi
+          
+          cat > "$STAGE_DIR/DEBIAN/control" << EOF
+          Package: com.thermal.cltm.disabler
+          Name: CLTM Disabler
+          Version: 1.0.0
+          Architecture: $PKG_ARCH
+          Maintainer: Thermal Team <dev@thermal.local>
+          Depends: firmware (>= 15.0), firmware (<= 17.0), mobilesubstrate (>= 0.9.5000)
+          Author: Thermal Team
+          Description: Disable CLTM (Comfort Long-Term Monitoring) thermal management state
+           This tweak disables CLTM state reporting in the Hardware Temperature settings.
+           Supported: iOS 15.0 - 17.0
+          Homepage: https://github.com/${{ github.repository }}
+          EOF
+
+      - name: Create maintainer scripts
+        run: |
+          STAGE_DIR="stage"
+          
+          # postinst
+          cat > "$STAGE_DIR/DEBIAN/postinst" << 'EOF'
+          #!/bin/sh
+          set -e
+          if [ "$1" = "configure" ]; then
+            if command -v uicache >/dev/null 2>&1; then
+              uicache -p
+            fi
+          fi
+          exit 0
+          EOF
+          chmod 755 "$STAGE_DIR/DEBIAN/postinst"
+          
+          # prerm
+          cat > "$STAGE_DIR/DEBIAN/prerm" << 'EOF'
+          #!/bin/sh
+          set -e
+          exit 0
+          EOF
+          chmod 755 "$STAGE_DIR/DEBIAN/prerm"
+
+      - name: Copy filter plist
+        run: |
+          cp Sources/Tweak.plist stage/Library/MobileSubstrate/DynamicLibraries/CLTMDisabler.plist
+
+      - name: Build .deb package
+        run: |
+          OUTPUT_DEB="CLTMDisabler-${{ matrix.bootstrap }}.deb"
+          dpkg-deb -b --root-owner-group stage "$OUTPUT_DEB"
+          ls -lh "$OUTPUT_DEB"
+          mkdir -p artifacts
+          mv "$OUTPUT_DEB" artifacts/
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: deb-${{ matrix.bootstrap }}
+          path: artifacts/*.deb
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      
+      - name: Flatten artifacts
+        run: |
+          mkdir -p release
+          find artifacts -name "*.deb" -exec cp {} release/ \;
+          ls -lh release/
+      
+      - name: Create Release
+        uses: softprops/action-gh-release@v1
+        with:
+          files: release/*.deb
+          body: |
+            CLTM Disabler tweak for iOS 15.0 - 17.0
+            
+            **Files:**
+            - `CLTMDisabler-roothide.deb` - For roothide bootstrap
+            - `CLTMDisabler-rootless.deb` - For rootless bootstrap
+            
+            **Installation:**
+            1. Add to your package manager or install manually
+            2. Respring to load the tweak
+            3. CLTM state in Settings ▸ Battman ▸ Hardware Temperature should be disabled
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
