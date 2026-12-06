@@ -236,8 +236,10 @@ jobs:
           #!/bin/sh
           set -e
           if [ "$1" = "configure" ]; then
-            if command -v uicache >/dev/null 2>&1; then
-              uicache -p
+            # Try to notify SpringBoard/Battman if running
+            if command -v killall >/dev/null 2>&1; then
+              # Kill Battman if it's running so it reloads CLTM state
+              killall -9 Battman 2>/dev/null || true
             fi
           fi
           exit 0
