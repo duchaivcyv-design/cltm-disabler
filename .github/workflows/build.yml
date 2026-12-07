@@ -168,9 +168,12 @@ jobs:
               -DLUROS_BUILD_ID="\"gh-${{ github.run_id }}\"" \
               -DLUROS_PACKAGE_ID="\"com.thermal.cltm.disabler\"" \
               -shared \
+              -I. \
+              -IKernelPatches \
               -framework Foundation \
+              -framework CoreFoundation \
               -o "$TEMP_DYLIB" \
-              Sources/Tweak.m
+              Tweak.m
             
             if [ $? -ne 0 ]; then
               echo "Compilation failed for $ARCH"
@@ -292,7 +295,7 @@ jobs:
 
       - name: Copy filter plist
         run: |
-          cp Sources/Tweak.plist stage/Library/MobileSubstrate/DynamicLibraries/CLTMDisabler.plist
+          cp Tweak.plist stage/Library/MobileSubstrate/DynamicLibraries/CLTMDisabler.plist
 
       - name: Build .deb package
         run: |
