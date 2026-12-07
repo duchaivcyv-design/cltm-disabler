@@ -9,7 +9,5 @@ CLTMDisablerPrefs_RESOURCE_FOLDERS = Resources
 
 # Khai báo cụ thể từng file resource
 CLTMDisablerPrefs_RESOURCES = \
-	Resources/Root.plist \
-	Resources/Info.plist
-
+	Resources/*
 include $(THEOS)/makefiles/bundle.mk
