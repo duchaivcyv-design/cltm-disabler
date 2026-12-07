@@ -1,5 +1,6 @@
 #import "PLRootListController.h"
 #import <objc/runtime.h>
+#import <objc/message.h>
 #import <spawn.h>
 #import <unistd.h>
 #import <dispatch/dispatch.h>
@@ -8,16 +9,27 @@ extern char **environ;
 
 static char kCLTMDangerWarnedKey;
 
-static NSBundle *CLTMBundle(void) {
-    return [NSBundle bundleForClass:[CLTMDisablerBaseController class]];
+@interface PSSpecifier : NSObject
++ (instancetype)preferenceSpecifierNamed:(NSString *)title target:(id)target set:(SEL)set get:(SEL)get detail:(Class)detail cell:(NSInteger)cell edit:(Class)edit;
++ (instancetype)groupSpecifierWithName:(NSString *)title;
+- (void)setProperty:(id)value forKey:(NSString *)key;
+- (id)propertyForKey:(NSString *)key;
+- (void)setName:(NSString *)name;
+@end
+
+static NSBundle *CLTMControllerBundle(id target) {
+    NSBundle *b = [NSBundle bundleForClass:[target class]];
+    if (!b) {
+        b = [NSBundle bundleForClass:[CLTMDisablerBaseController class]];
+    }
+    return b;
 }
 
-// Localized alert text from Root.strings, following the device language.
 static NSString *CLTMLocalized(NSString *key) {
-    return [CLTMBundle() localizedStringForKey:key value:key table:@"Root"];
+    NSBundle *b = [NSBundle bundleForClass:[CLTMDisablerBaseController class]];
+    return [b localizedStringForKey:key value:key table:@"Root"];
 }
 
-// User's language choice from the Language picker: 0 = follow device (default), 1 = Tiếng Việt, 2 = English.
 static NSInteger CLTMLanguageChoice(void) {
     CFStringRef appID = CFSTR("com.thermal.cltm.disabler");
     CFPreferencesAppSynchronize(appID);
@@ -34,70 +46,143 @@ static NSInteger CLTMLanguageChoice(void) {
     return choice;
 }
 
+static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
+    if ([cellStr isEqualToString:@"PSGroupCell"]) return 0;
+    if ([cellStr isEqualToString:@"PSSwitchCell"]) return 6;
+    if ([cellStr isEqualToString:@"PSSliderCell"]) return 5;
+    if ([cellStr isEqualToString:@"PSLinkListCell"]) return 2;
+    if ([cellStr isEqualToString:@"PSLinkCell"]) return 1;
+    if ([cellStr isEqualToString:@"PSButtonCell"]) return 13;
+    return 1;
+}
+
 @implementation CLTMDisablerBaseController
 
 - (NSString *)cltmPlistName {
     return @"Root";
 }
 
-// PSListController's table reads its own _specifiers ivar. Store there, accessed through
-// the runtime so no ivar layout is declared in our fake interface.
+- (NSArray *)cltm_fallbackSpecifiersFromPlist:(NSString *)name {
+    NSBundle *bundle = CLTMControllerBundle(self);
+    NSString *path = [bundle pathForResource:name ofType:@"plist"];
+    if (!path) {
+        NSArray *roots = @[@"/var/jb/Library/PreferenceBundles", @"/Library/PreferenceBundles"];
+        for (NSString *root in roots) {
+            NSString *candidate = [root stringByAppendingPathComponent:[NSString stringWithFormat:@"%@.bundle/%@.plist", name, name]];
+            if ([[NSFileManager defaultManager] fileExistsAtPath:candidate]) {
+                path = candidate;
+                break;
+            }
+        }
+    }
+    if (!path) return nil;
+
+    NSDictionary *dict = [NSDictionary dictionaryWithContentsOfFile:path];
+    NSArray *rawItems = [dict objectForKey:@"items"];
+    if (![rawItems isKindOfClass:[NSArray class]] || rawItems.count == 0) return nil;
+
+    NSMutableArray *result = [NSMutableArray arrayWithCapacity:rawItems.count];
+    for (NSDictionary *item in rawItems) {
+        if (![item isKindOfClass:[NSDictionary class]]) continue;
+        NSString *cellStr = item[@"cell"] ?: @"";
+        NSString *label = item[@"label"] ?: @"";
+        NSInteger cellType = CLTMCellTypeFromString(cellStr);
+
+        PSSpecifier *spec = nil;
+        if (cellType == 0) {
+            spec = [PSSpecifier groupSpecifierWithName:label];
+            if (item[@"footerText"]) {
+                [spec setProperty:item[@"footerText"] forKey:@"footerText"];
+            }
+        } else {
+            Class detailClass = Nil;
+            if (item[@"detail"]) {
+                detailClass = NSClassFromString(item[@"detail"]);
+            }
+            SEL getter = @selector(readPreferenceValue:);
+            SEL setter = @selector(setPreferenceValue:specifier:);
+            spec = [PSSpecifier preferenceSpecifierNamed:label
+                                                target:self
+                                                   set:setter
+                                                   get:getter
+                                                detail:detailClass
+                                                  cell:cellType
+                                                  edit:Nil];
+            for (NSString *k in item) {
+                if ([k isEqualToString:@"cell"] || [k isEqualToString:@"label"]) continue;
+                [spec setProperty:item[k] forKey:k];
+            }
+            if (item[@"defaults"] && ![spec propertyForKey:@"defaults"]) {
+                [spec setProperty:item[@"defaults"] forKey:@"defaults"];
+            }
+            if (item[@"key"] && ![spec propertyForKey:@"key"]) {
+                [spec setProperty:item[@"key"] forKey:@"key"];
+            }
+            if (item[@"default"] && ![spec propertyForKey:@"default"]) {
+                [spec setProperty:item[@"default"] forKey:@"default"];
+            }
+            if (item[@"postNotification"] && ![spec propertyForKey:@"PostNotification"]) {
+                [spec setProperty:item[@"postNotification"] forKey:@"PostNotification"];
+            }
+        }
+
+        if (spec) {
+            [result addObject:spec];
+        }
+    }
+    return result.count > 0 ? result : nil;
+}
+
 - (NSArray *)specifiers {
     Ivar iv = class_getInstanceVariable([PSListController class], "_specifiers");
-    if (!iv) {
-        NSLog(@"[CLTMDisabler] _specifiers ivar not found on PSListController");
-        return [super specifiers]; // Fallback an toàn
-    }
+    NSArray *current = iv ? object_getIvar(self, iv) : nil;
 
-    NSArray *current = object_getIvar(self, iv);
-    
-    // FIX QUAN TRỌNG: Kiểm tra cả trường hợp mảng rỗng (mảng rỗng được coi là true trong Obj-C)
     if (current == nil || current.count == 0) {
         NSString *name = [self cltmPlistName];
         NSArray *loaded = [self loadSpecifiersFromPlistName:name target:self];
-        
-        if (!loaded) {
-            // Shows on screen which page file failed, instead of a silent blank page.
-            NSLog(@"[CLTMDisabler] Failed to load %@.plist", name);
-            self.title = [NSString stringWithFormat:@"Missing %@.plist", name];
+
+        if (!loaded || loaded.count == 0) {
+            loaded = [self cltm_fallbackSpecifiersFromPlist:name];
+        }
+
+        if (!loaded || loaded.count == 0) {
+            self.title = [NSString stringWithFormat:@"Empty/Missing %@", name];
             loaded = [NSArray array];
         } else {
             [self cltm_applyLanguageToSpecifiers:loaded];
         }
-        
-        // Lưu mảng đã load vào ivar của PSListController
-        object_setIvar(self, iv, loaded); 
+
+        if (iv) {
+            object_setIvar(self, iv, loaded);
+        }
         current = loaded;
     }
     return current;
 }
 
-// Replaces labels, footers and option titles when the user picked Tiếng Việt or English.
-// "Follow device" leaves PSListController's own localization alone.
-// Each specifier maps 1:1 to an item in this page's plist, in order.
 - (void)cltm_applyLanguageToSpecifiers:(NSArray *)specs {
     NSInteger choice = CLTMLanguageChoice();
     if (choice == 0 || [specs count] == 0) {
         return;
     }
 
-    NSString *plistPath = [CLTMBundle() pathForResource:[self cltmPlistName] ofType:@"plist"];
+    NSBundle *bundle = CLTMControllerBundle(self);
+    NSString *plistPath = [bundle pathForResource:[self cltmPlistName] ofType:@"plist"];
     if (!plistPath) return;
-    
+
     NSArray *rawItems = [[NSDictionary dictionaryWithContentsOfFile:plistPath] objectForKey:@"items"];
     if ([rawItems count] != [specs count]) {
-        NSLog(@"[CLTMDisabler] item/specifier count mismatch on %@ (%lu vs %lu)",
-              [self cltmPlistName], (unsigned long)[rawItems count], (unsigned long)[specs count]);
         return;
     }
 
-    // Vietnamese table; English needs no table because the plist keys are already English.
     NSDictionary *vi = nil;
     if (choice == 1) {
-        NSString *stringsPath = [CLTMBundle() pathForResource:[self cltmPlistName]
-                                                       ofType:@"strings"
-                                                  inDirectory:@"vi.lproj"];
-        vi = [NSDictionary dictionaryWithContentsOfFile:stringsPath];
+        NSString *stringsPath = [bundle pathForResource:[self cltmPlistName]
+                                                 ofType:@"strings"
+                                            inDirectory:@"vi.lproj"];
+        if (stringsPath) {
+            vi = [NSDictionary dictionaryWithContentsOfFile:stringsPath];
+        }
     }
 
     for (NSUInteger i = 0; i < [specs count]; i++) {
@@ -146,7 +231,6 @@ static NSInteger CLTMLanguageChoice(void) {
                                               style:UIAlertActionStyleDestructive
                                             handler:^(UIAlertAction *action) {
         dispatch_async(dispatch_get_global_queue(0, 0), ^{
-            // system() is unavailable on iOS SDKs, so spawn launchctl directly.
             pid_t pid = 0;
             char *const argv[] = { "launchctl", "reboot", "userspace", NULL };
             posix_spawn(&pid, "/bin/launchctl", NULL, NULL, argv, environ);
@@ -183,7 +267,6 @@ static NSInteger CLTMLanguageChoice(void) {
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
 
-    // Guard so presenting and dismissing the alert cannot re-trigger it for this instance.
     if (objc_getAssociatedObject(self, &kCLTMDangerWarnedKey)) {
         return;
     }
