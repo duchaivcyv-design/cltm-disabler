@@ -8,7 +8,7 @@
 		<array>
 			<string>com.apple.thermal</string>
 			<string>com.apple.ThermalMonitor</string>
-			<string>xyz.cypwn.battman</string>
+			<string>com.torrekie.Battman</string>
 			<string>com.apple.Preferences</string>
 		</array>
 		<key>Executables</key>
