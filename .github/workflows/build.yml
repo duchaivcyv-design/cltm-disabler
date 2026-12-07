@@ -26,13 +26,13 @@ jobs:
         run: |
           # Install dependencies
           brew install ldid dpkg
-          
+
           # Try to get Xcode's iOS SDK first
           echo "Checking Xcode iOS SDKs..."
           if xcode-select --print-path &>/dev/null; then
             XCODE_PATH=$(xcode-select --print-path)
             echo "Xcode path: $XCODE_PATH"
-            
+
             # Try to find iOS SDK in Xcode
             XCODE_SDK=$(find "$XCODE_PATH" -path "*/SDKs/iPhoneOS*.sdk" -type d | sort -V | tail -1)
             if [ -n "$XCODE_SDK" ]; then
@@ -41,16 +41,16 @@ jobs:
               exit 0
             fi
           fi
-          
+
           # Fallback: Download iOS SDK 17.5 from OwnGoal
           echo "Xcode SDK not found, downloading from OwnGoal..."
           SDK_VERSION="17.5"
           SDK_DIR="/tmp/iPhoneOS-SDK"
           mkdir -p "$SDK_DIR"
-          
+
           # Download with retries
           SDK_URL="https://github.com/1103945342/iOS-SDKs/releases/download/17.5/iPhoneOS17.5.sdk.tar.xz"
-          
+
           echo "Downloading from: $SDK_URL"
           for attempt in 1 2 3; do
             echo "Attempt $attempt..."
@@ -64,23 +64,23 @@ jobs:
               exit 1
             fi
           done
-          
+
           # Extract SDK
           echo "Extracting SDK..."
           tar -xJf /tmp/sdk.tar.xz -C "$SDK_DIR" --verbose 2>&1 | head -20
-          
+
           # Find SDK root
           SDKROOT=$(find "$SDK_DIR" -maxdepth 3 -name "*.sdk" -type d | head -1)
-          
+
           if [ -z "$SDKROOT" ] || [ ! -d "$SDKROOT" ]; then
             echo "ERROR: SDK not found"
             echo "SDK_DIR contents:"
             find "$SDK_DIR" -type d -maxdepth 3
             exit 1
           fi
-          
+
           echo "Found SDK at: $SDKROOT"
-          
+
           # Verify SDK has required headers
           if [ ! -f "$SDKROOT/usr/include/objc/runtime.h" ]; then
             echo "ERROR: SDK missing objc/runtime.h"
@@ -89,7 +89,7 @@ jobs:
             find "$SDKROOT/usr/include" -type d | head -20
             exit 1
           fi
-          
+
           echo "SDKROOT=$SDKROOT" >> $GITHUB_ENV
 
       - name: Export SDKROOT
@@ -109,7 +109,7 @@ jobs:
           if [ -z "$SDKROOT_PATH" ]; then
             SDKROOT_PATH=$SDKROOT
           fi
-          
+
           echo "SDKROOT verification: $SDKROOT_PATH"
           if [ -d "$SDKROOT_PATH" ]; then
             echo "✓ SDK directory exists"
@@ -133,30 +133,30 @@ jobs:
             echo "ERROR: SDKROOT not set"
             exit 1
           fi
-          
+
           echo "Using SDKROOT: $SDKROOT"
-          
+
           # Verify SDK exists
           if [ ! -d "$SDKROOT" ]; then
             echo "ERROR: SDKROOT directory not found: $SDKROOT"
             exit 1
           fi
-          
+
           # Verify headers exist
           if [ ! -f "$SDKROOT/usr/include/objc/runtime.h" ]; then
             echo "ERROR: Headers not found in SDK"
             find "$SDKROOT" -name "runtime.h" 2>/dev/null | head -5
             exit 1
           fi
-          
+
           ARCHS="${{ matrix.arch }}"
           STAGE_DIR="stage"
           TEMP_DYLIBS=""
-          
+
           for ARCH in $ARCHS; do
             TEMP_DYLIB="build-${ARCH}.dylib"
             echo "Compiling for $ARCH..."
-            
+
             clang -arch "$ARCH" \
               -isysroot "$SDKROOT" \
               -miphoneos-version-min=15.0 \
@@ -174,15 +174,15 @@ jobs:
               -framework CoreFoundation \
               -o "$TEMP_DYLIB" \
               Tweak.m
-            
+
             if [ $? -ne 0 ]; then
               echo "Compilation failed for $ARCH"
               exit 1
             fi
-            
+
             TEMP_DYLIBS="$TEMP_DYLIBS $TEMP_DYLIB"
           done
-          
+
           # If multiple archs, lipo them
           ARCH_COUNT=$(echo $ARCHS | wc -w)
           if [ "$ARCH_COUNT" -gt 1 ]; then
@@ -192,14 +192,14 @@ jobs:
             # Single arch - just move it
             mv $(echo $TEMP_DYLIBS | awk '{print $1}') "$STAGE_DIR/Library/MobileSubstrate/DynamicLibraries/CLTMDisabler.dylib"
           fi
-          
+
           # Cleanup temps
           rm -f build-*.dylib
-          
+
           # Sign dylib
           echo "Signing dylib..."
           ldid -S "$STAGE_DIR/Library/MobileSubstrate/DynamicLibraries/CLTMDisabler.dylib"
-          
+
           echo "✓ Compilation successful"
 
       - name: Create control file
@@ -208,14 +208,14 @@ jobs:
         run: |
           STAGE_DIR="stage"
           ARCH_VAL="${{ matrix.arch }}"
-          
+
           # Determine package architecture
           if [ "${{ matrix.bootstrap }}" = "roothide" ]; then
             PKG_ARCH="iphoneos-arm64e"
           else
             PKG_ARCH="iphoneos-arm64"
           fi
-          
+
           cat > "$STAGE_DIR/DEBIAN/control" << EOF
           Package: com.thermal.cltm.disabler
           Name: CLTM Disabler
@@ -237,6 +237,10 @@ jobs:
           PREF_ENTRY="stage/Library/PreferenceLoader/Preferences"
           mkdir -p "$PREF_BUNDLE" "$PREF_ENTRY"
 
+          if [ -f "tools/gen_prefs.py" ]; then
+            python3 tools/gen_prefs.py
+          fi
+
           ARCHS="${{ matrix.arch }}"
           BINS=""
           for ARCH in $ARCHS; do
@@ -256,20 +260,39 @@ jobs:
 
           cp Preferences/Resources/Info.plist "$PREF_BUNDLE/Info.plist"
           cp Preferences/Resources/Root.plist "$PREF_BUNDLE/Root.plist"
+          cp Preferences/Resources/Normal.plist "$PREF_BUNDLE/Normal.plist"
+          cp Preferences/Resources/Warning.plist "$PREF_BUNDLE/Warning.plist"
+          cp Preferences/Resources/Danger.plist "$PREF_BUNDLE/Danger.plist"
+          if [ -d "Preferences/Resources/vi.lproj" ]; then
+            cp -R Preferences/Resources/vi.lproj "$PREF_BUNDLE/vi.lproj"
+          fi
           cp Preferences/Resources/entry.plist "$PREF_ENTRY/CLTMDisabler.plist"
 
           # Verify everything is present and well-formed before packaging
-          for f in "$PREF_BUNDLE/CLTMDisablerPrefs" "$PREF_BUNDLE/Info.plist" "$PREF_BUNDLE/Root.plist" "$PREF_ENTRY/CLTMDisabler.plist"; do
+          for f in \
+            "$PREF_BUNDLE/CLTMDisablerPrefs" \
+            "$PREF_BUNDLE/Info.plist" \
+            "$PREF_BUNDLE/Root.plist" \
+            "$PREF_BUNDLE/Normal.plist" \
+            "$PREF_BUNDLE/Warning.plist" \
+            "$PREF_BUNDLE/Danger.plist" \
+            "$PREF_ENTRY/CLTMDisabler.plist"; do
             test -f "$f" || { echo "missing $f"; exit 1; }
           done
-          for f in "$PREF_BUNDLE/Info.plist" "$PREF_BUNDLE/Root.plist" "$PREF_ENTRY/CLTMDisabler.plist"; do
+          for f in \
+            "$PREF_BUNDLE/Info.plist" \
+            "$PREF_BUNDLE/Root.plist" \
+            "$PREF_BUNDLE/Normal.plist" \
+            "$PREF_BUNDLE/Warning.plist" \
+            "$PREF_BUNDLE/Danger.plist" \
+            "$PREF_ENTRY/CLTMDisabler.plist"; do
             plutil -lint "$f"
           done
 
       - name: Create maintainer scripts
         run: |
           STAGE_DIR="stage"
-          
+
           # postinst
           cat > "$STAGE_DIR/DEBIAN/postinst" << 'EOF'
           #!/bin/sh
@@ -284,7 +307,7 @@ jobs:
           exit 0
           EOF
           chmod 755 "$STAGE_DIR/DEBIAN/postinst"
-          
+
           # prerm
           cat > "$STAGE_DIR/DEBIAN/prerm" << 'EOF'
           #!/bin/sh
@@ -315,32 +338,32 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
-    
+
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
           path: artifacts
-      
+
       - name: Flatten artifacts
         run: |
           mkdir -p release
           find artifacts -name "*.deb" -exec cp {} release/ \;
           ls -lh release/
-      
+
       - name: Create Release
         uses: softprops/action-gh-release@v1
         with:
           files: release/*.deb
           body: |
             CLTM Disabler tweak for iOS 15.0 - 17.0
-            
+
             **Files:**
             - `CLTMDisabler-roothide.deb` - For roothide bootstrap
             - `CLTMDisabler-rootless.deb` - For rootless bootstrap
-            
+
             **Installation:**
             1. Add to your package manager or install manually
             2. Respring to load the tweak
@@ -349,4 +372,3 @@ jobs:
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
