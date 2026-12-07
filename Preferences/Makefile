@@ -4,10 +4,12 @@ CLTMDisablerPrefs_INSTALL_PATH = /Library/PreferenceBundles
 CLTMDisablerPrefs_CLASS_FILES_DIR = .
 CLTMDisablerPrefs_CLASS_FILES = PLRootListController.m
 
-# Khai báo Resources
 CLTMDisablerPrefs_RESOURCE_FOLDERS = Resources
-
-# Khai báo cụ thể từng file resource
 CLTMDisablerPrefs_RESOURCES = \
-	Resources/*.plist
+	Resources/Root.plist \
+	Resources/Normal.plist \
+	Resources/Warning.plist \
+	Resources/Danger.plist \
+	Resources/vi.lproj
+
 include $(THEOS)/makefiles/bundle.mk
