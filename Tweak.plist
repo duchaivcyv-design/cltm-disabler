@@ -30,5 +30,27 @@
 			<string>CommCenter</string>
 		</array>
 	</dict>
+	
+	<!-- ======== PREFERENCELOADER ENTRY ======== -->
+	<key>PreferenceLoader</key>
+	<dict>
+		<key>entry</key>
+		<dict>
+			<key>bundle</key>
+			<string>CLTMDisablerPrefs</string>
+			<key>bundlePath</key>
+			<string>/Library/PreferenceBundles/CLTMDisablerPrefs.bundle</string>
+			<key>cell</key>
+			<string>PSLinkCell</string>
+			<key>detail</key>
+			<string>CLTMDisablerRootListController</string>
+			<key>icon</key>
+			<string>icon.png</string>
+			<key>isController</key>
+			<true/>
+			<key>label</key>
+			<string>CLTM Disabler Pro</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

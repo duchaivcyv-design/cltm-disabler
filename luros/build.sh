@@ -92,18 +92,39 @@ mkdir -p "$stage${LUROS_PREFIX}/Library/PreferenceBundles/CLTMDisablerPrefs.bund
 
 # Compile the minimal controller (no framework dependencies)
 PREF_OUTPUT="${TMPDIR}CLTMDisablerPrefs.dylib"
+PREF_TEMP_DYLIBS=""
 
-clang -arch arm64e \
-    -isysroot "$SDKROOT" \
-    -miphoneos-version-min=15.0 \
-    -fPIC \
-    -fvisibility=hidden \
-    -framework Foundation \
-    -framework CoreFoundation \
-    -shared \
-    -install_name "/Library/PreferenceBundles/CLTMDisablerPrefs.bundle/CLTMDisablerPrefs" \
-    "${LUROS_PROJECT_ROOT:?}"/Preferences/PLRootListController.m \
-    -o "$PREF_OUTPUT" 2>&1 | grep -v "warning:" || true
+for ARCH in $ARCHS; do
+    PREF_ARCH_OUTPUT="${TMPDIR}CLTMDisablerPrefs-${ARCH}.dylib"
+    
+    clang -arch "$ARCH" \
+        -isysroot "$SDKROOT" \
+        -miphoneos-version-min=15.0 \
+        -fPIC \
+        -fvisibility=hidden \
+        -framework Foundation \
+        -framework CoreFoundation \
+        -shared \
+        -install_name "/Library/PreferenceBundles/CLTMDisablerPrefs.bundle/CLTMDisablerPrefs" \
+        "${LUROS_PROJECT_ROOT:?}"/Preferences/PLRootListController.m \
+        -o "$PREF_ARCH_OUTPUT" 2>&1 | grep -v "warning:" || true
+    
+    if [ -f "$PREF_ARCH_OUTPUT" ]; then
+        PREF_TEMP_DYLIBS="$PREF_TEMP_DYLIBS $PREF_ARCH_OUTPUT"
+    fi
+done
+
+# If multiple architectures, lipo them together
+if [ "$(echo $PREF_TEMP_DYLIBS | wc -w)" -gt 1 ]; then
+    echo "Creating universal Preferences dylib..."
+    lipo -create $PREF_TEMP_DYLIBS -output "$PREF_OUTPUT"
+elif [ -n "$PREF_TEMP_DYLIBS" ]; then
+    # Single architecture - just move it
+    mv $(echo $PREF_TEMP_DYLIBS | awk '{print $1}') "$PREF_OUTPUT"
+fi
+
+# Clean up temporary dylibs
+rm -f $PREF_TEMP_DYLIBS
 
 # If compilation succeeded, sign and copy dylib
 if [ -f "$PREF_OUTPUT" ]; then
