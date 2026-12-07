@@ -1,7 +1,10 @@
 #import "PLRootListController.h"
 #import <objc/runtime.h>
-#import <stdlib.h>
+#import <spawn.h>
+#import <unistd.h>
 #import <dispatch/dispatch.h>
+
+extern char **environ;
 
 static char kCLTMDangerWarnedKey;
 
@@ -54,7 +57,10 @@ static NSString *CLTMLocalized(NSString *key) {
                                             handler:^(UIAlertAction *action) {
         // Userspace reboot restarts launchd services; Settings will close itself.
         dispatch_async(dispatch_get_global_queue(0, 0), ^{
-            system("launchctl reboot userspace");
+            // system() is unavailable on iOS SDKs, so spawn launchctl directly.
+            pid_t pid = 0;
+            char *const argv[] = { "launchctl", "reboot", "userspace", NULL };
+            posix_spawn(&pid, "/bin/launchctl", NULL, NULL, argv, environ);
         });
     }]];
 
