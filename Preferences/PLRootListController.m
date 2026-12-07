@@ -10,8 +10,14 @@ extern char **environ;
 static char kCLTMDangerWarnedKey;
 
 @interface PSSpecifier : NSObject
-+ (instancetype)preferenceSpecifierNamed:(NSString *)title target:(id)target set:(SEL)set get:(SEL)get detail:(Class)detail cell:(NSInteger)cell edit:(Class)edit;
-+ (instancetype)groupSpecifierWithName:(NSString *)title;
++ (id)preferenceSpecifierNamed:(NSString *)title
+                        target:(id)target
+                           set:(SEL)set
+                           get:(SEL)get
+                        detail:(Class)detail
+                          cell:(NSInteger)cell
+                          edit:(Class)edit;
++ (id)groupSpecifierWithName:(NSString *)title;
 - (void)setProperty:(id)value forKey:(NSString *)key;
 - (id)propertyForKey:(NSString *)key;
 - (void)setName:(NSString *)name;
@@ -66,9 +72,12 @@ static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
     NSBundle *bundle = CLTMControllerBundle(self);
     NSString *path = [bundle pathForResource:name ofType:@"plist"];
     if (!path) {
-        NSArray *roots = @[@"/var/jb/Library/PreferenceBundles", @"/Library/PreferenceBundles"];
+        NSArray *roots = [NSArray arrayWithObjects:
+                          @"/var/jb/Library/PreferenceBundles",
+                          @"/Library/PreferenceBundles", nil];
         for (NSString *root in roots) {
-            NSString *candidate = [root stringByAppendingPathComponent:[NSString stringWithFormat:@"%@.bundle/%@.plist", name, name]];
+            NSString *candidate = [root stringByAppendingPathComponent:
+                                   [NSString stringWithFormat:@"%@.bundle/%@.plist", name, name]];
             if ([[NSFileManager defaultManager] fileExistsAtPath:candidate]) {
                 path = candidate;
                 break;
@@ -79,50 +88,55 @@ static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
 
     NSDictionary *dict = [NSDictionary dictionaryWithContentsOfFile:path];
     NSArray *rawItems = [dict objectForKey:@"items"];
-    if (![rawItems isKindOfClass:[NSArray class]] || rawItems.count == 0) return nil;
+    if (![rawItems isKindOfClass:[NSArray class]] || [rawItems count] == 0) return nil;
 
-    NSMutableArray *result = [NSMutableArray arrayWithCapacity:rawItems.count];
+    NSMutableArray *result = [NSMutableArray arrayWithCapacity:[rawItems count]];
+    SEL getterSEL = NSSelectorFromString(@"readPreferenceValue:");
+    SEL setterSEL = NSSelectorFromString(@"setPreferenceValue:specifier:");
+
     for (NSDictionary *item in rawItems) {
         if (![item isKindOfClass:[NSDictionary class]]) continue;
-        NSString *cellStr = item[@"cell"] ?: @"";
-        NSString *label = item[@"label"] ?: @"";
+        NSString *cellStr = [item objectForKey:@"cell"];
+        if (!cellStr) cellStr = @"";
+        NSString *label = [item objectForKey:@"label"];
+        if (!label) label = @"";
         NSInteger cellType = CLTMCellTypeFromString(cellStr);
 
         PSSpecifier *spec = nil;
         if (cellType == 0) {
             spec = [PSSpecifier groupSpecifierWithName:label];
-            if (item[@"footerText"]) {
-                [spec setProperty:item[@"footerText"] forKey:@"footerText"];
+            id footer = [item objectForKey:@"footerText"];
+            if (footer) {
+                [spec setProperty:footer forKey:@"footerText"];
             }
         } else {
             Class detailClass = Nil;
-            if (item[@"detail"]) {
-                detailClass = NSClassFromString(item[@"detail"]);
+            NSString *detailName = [item objectForKey:@"detail"];
+            if (detailName) {
+                detailClass = NSClassFromString(detailName);
             }
-            SEL getter = @selector(readPreferenceValue:);
-            SEL setter = @selector(setPreferenceValue:specifier:);
             spec = [PSSpecifier preferenceSpecifierNamed:label
                                                 target:self
-                                                   set:setter
-                                                   get:getter
+                                                   set:setterSEL
+                                                   get:getterSEL
                                                 detail:detailClass
                                                   cell:cellType
                                                   edit:Nil];
             for (NSString *k in item) {
                 if ([k isEqualToString:@"cell"] || [k isEqualToString:@"label"]) continue;
-                [spec setProperty:item[k] forKey:k];
+                [spec setProperty:[item objectForKey:k] forKey:k];
             }
-            if (item[@"defaults"] && ![spec propertyForKey:@"defaults"]) {
-                [spec setProperty:item[@"defaults"] forKey:@"defaults"];
+            if ([item objectForKey:@"defaults"] && ![spec propertyForKey:@"defaults"]) {
+                [spec setProperty:[item objectForKey:@"defaults"] forKey:@"defaults"];
             }
-            if (item[@"key"] && ![spec propertyForKey:@"key"]) {
-                [spec setProperty:item[@"key"] forKey:@"key"];
+            if ([item objectForKey:@"key"] && ![spec propertyForKey:@"key"]) {
+                [spec setProperty:[item objectForKey:@"key"] forKey:@"key"];
             }
-            if (item[@"default"] && ![spec propertyForKey:@"default"]) {
-                [spec setProperty:item[@"default"] forKey:@"default"];
+            if ([item objectForKey:@"default"] && ![spec propertyForKey:@"default"]) {
+                [spec setProperty:[item objectForKey:@"default"] forKey:@"default"];
             }
-            if (item[@"postNotification"] && ![spec propertyForKey:@"PostNotification"]) {
-                [spec setProperty:item[@"postNotification"] forKey:@"PostNotification"];
+            if ([item objectForKey:@"postNotification"] && ![spec propertyForKey:@"PostNotification"]) {
+                [spec setProperty:[item objectForKey:@"postNotification"] forKey:@"PostNotification"];
             }
         }
 
@@ -130,22 +144,22 @@ static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
             [result addObject:spec];
         }
     }
-    return result.count > 0 ? result : nil;
+    return [result count] > 0 ? result : nil;
 }
 
 - (NSArray *)specifiers {
     Ivar iv = class_getInstanceVariable([PSListController class], "_specifiers");
     NSArray *current = iv ? object_getIvar(self, iv) : nil;
 
-    if (current == nil || current.count == 0) {
+    if (current == nil || [current count] == 0) {
         NSString *name = [self cltmPlistName];
         NSArray *loaded = [self loadSpecifiersFromPlistName:name target:self];
 
-        if (!loaded || loaded.count == 0) {
+        if (!loaded || [loaded count] == 0) {
             loaded = [self cltm_fallbackSpecifiersFromPlist:name];
         }
 
-        if (!loaded || loaded.count == 0) {
+        if (!loaded || [loaded count] == 0) {
             self.title = [NSString stringWithFormat:@"Empty/Missing %@", name];
             loaded = [NSArray array];
         } else {
@@ -270,7 +284,7 @@ static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
     if (objc_getAssociatedObject(self, &kCLTMDangerWarnedKey)) {
         return;
     }
-    objc_setAssociatedObject(self, &kCLTMDangerWarnedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(self, &kCLTMDangerWarnedKey, [NSNumber numberWithBool:YES], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
     UIAlertController *alert =
         [UIAlertController alertControllerWithTitle:CLTMLocalized(@"Dangerous settings")
