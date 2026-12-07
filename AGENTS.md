@@ -18,7 +18,7 @@ This workspace uses external build with a custom shell script.
 
 ### How it builds
 1. The build script `luros/build.sh` runs through `luros_project_build`
-2. Compiles `Sources/Tweak.m` with clang
+2. Compiles `Tweak.m` (project root) with clang
 3. Links against Foundation and os frameworks
 4. Creates MobileSubstrate dylib at:
    - roothide: `/Library/MobileSubstrate/DynamicLibraries/CLTMDisabler.dylib`

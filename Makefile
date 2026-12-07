@@ -112,8 +112,9 @@ check:
 		-fPIC \
 		-fvisibility=hidden \
 		-miphoneos-version-min=15.0 \
+		-I. -IKernelPatches \
 		-framework Foundation \
-		Sources/Tweak.m
+		Tweak.m
 	@echo "✓ Syntax check passed"
 
 # ============ Development Workflow ============
