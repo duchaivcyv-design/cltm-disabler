@@ -15,7 +15,7 @@ jobs:
         bootstrap: [roothide, rootless]
         include:
           - bootstrap: roothide
-            arch: arm64e
+            arch: "arm64 arm64e"
           - bootstrap: rootless
             arch: "arm64 arm64e"
 
