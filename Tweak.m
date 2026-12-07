@@ -131,16 +131,29 @@ typedef struct {
 
 static CLTMSettingsExtreme settings = {0};
 
+// Settings (running as "mobile") writes this domain under mobile's home. Root daemons such as
+// thermalmonitord resolve "current user" to /var/root, so read mobile's copy explicitly.
 static CFPropertyListRef get_pref(CFStringRef key) {
-    return CFPreferencesCopyAppValue(key, CFSTR("com.thermal.cltm.disabler"));
+    CFStringRef appID = CFSTR("com.thermal.cltm.disabler");
+    CFPreferencesAppSynchronize(appID);
+    CFPropertyListRef val = CFPreferencesCopyValue(key, appID, CFSTR("mobile"), kCFPreferencesAnyHost);
+    if (!val) {
+        val = CFPreferencesCopyAppValue(key, appID);  // fallback: same-user processes (e.g. Battman)
+    }
+    return val;
 }
 
 static void load_settings_extreme(void) {
     CFPropertyListRef val;
-    
-    // Default: Enable all core blocking
-    settings.cltmBlockAllCalls = 1;  // DEFAULT: Enabled
-    settings.thermalCompletelyDisable = 1;  // DEFAULT: Enabled
+
+    // Start every reload from zero so values removed or switched off in the pane do not
+    // linger from a previous load. Every flag then defaults to OFF, matching the pane.
+    settings = (CLTMSettingsExtreme){0};
+
+    // Defaults are OFF so the pane is the only thing that turns features on.
+    // (They used to be 1, and the CLTM gate below uses |=, so "Tắt CLTM" could never turn it off.)
+    settings.cltmBlockAllCalls = 0;
+    settings.thermalCompletelyDisable = 0;
     
     // ======== CLTM CONTROL ========
     val = get_pref(CFSTR("CLTMDisabled"));

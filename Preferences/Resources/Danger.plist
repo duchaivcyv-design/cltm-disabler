@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>title</key>
+	<string>Dangerous</string>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Daemons</string>
+			<key>footerText</key>
+			<string>Stopping these services removes thermal management.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Kill thermalmonitord</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>KillThermalDaemon</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/kill-daemon</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Kill ThermalMonitor</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>KillThermalMonitor</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/kill-daemon</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Kill power management</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>KillPowerManagement</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/kill-daemon</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Stop daemons from restarting</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>PreventRestartDaemon</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Throttling</string>
+			<key>footerText</key>
+			<string>Turns off the system's built-in throttling.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Disable power throttling</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>DisablePowerThrottle</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Disable thermal throttling</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>DisableThermalThrottle</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Extreme</string>
+			<key>footerText</key>
+			<string>Pins clock speeds and ignores temperature limits.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Nuke CLTM</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>CLTMNukeFromOrbit</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Pin CPU to max (constant)</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>CPUPinToMax</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Pin GPU to max (constant)</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>GPUPinToMax</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Kernel direct control</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>KernelDirectControl</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Thermal system nuke</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>ThermalCompletelyDisable</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Ignore all temperature limits</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>PerfIgnoreTemperature</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Kernel thermal layer</string>
+			<key>footerText</key>
+			<string>L0 off · L1–L4 core thermal (safe) · L5 policy (moderate) · L6 shutdown (dangerous)</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>label</key>
+			<string>Kernel thermal layer (0–8)</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>cltmKernelLevel</string>
+			<key>min</key>
+			<integer>0</integer>
+			<key>max</key>
+			<integer>8</integer>
+			<key>default</key>
+			<integer>0</integer>
+			<key>showValue</key>
+			<true/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+	</array>
+</dict>
+</plist>

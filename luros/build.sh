@@ -120,6 +120,11 @@ cp "$PREF_BIN" "$PREF_BUNDLE_DIR/CLTMDisablerPrefs"
 # Bundle resources (Info.plist must sit at the bundle root with CFBundleExecutable)
 cp "${LUROS_PROJECT_ROOT:?}"/Preferences/Resources/Info.plist "$PREF_BUNDLE_DIR/Info.plist"
 cp "${LUROS_PROJECT_ROOT:?}"/Preferences/Resources/Root.plist "$PREF_BUNDLE_DIR/Root.plist"
+for page in Normal Warning Danger; do
+    cp "${LUROS_PROJECT_ROOT:?}"/Preferences/Resources/$page.plist "$PREF_BUNDLE_DIR/$page.plist"
+done
+# Localizations: vi.lproj/*.strings (English is the base in the plists)
+cp -R "${LUROS_PROJECT_ROOT:?}"/Preferences/Resources/vi.lproj "$PREF_BUNDLE_DIR/"
 
 # PreferenceLoader entry: must live in Library/PreferenceLoader/Preferences/, NOT inside the bundle.
 # bundlePath is rewritten so it matches the real install prefix (roothide: "", rootless: "/var/jb").
@@ -133,6 +138,10 @@ done
 plutil_check() { python3 -c "import plistlib,sys; plistlib.load(open(sys.argv[1],'rb'))" "$1" || { echo "ERROR: invalid plist $1" >&2; exit 1; }; }
 plutil_check "$PREF_BUNDLE_DIR/Info.plist"
 plutil_check "$PREF_BUNDLE_DIR/Root.plist"
+plutil_check "$PREF_BUNDLE_DIR/Normal.plist"
+plutil_check "$PREF_BUNDLE_DIR/Warning.plist"
+plutil_check "$PREF_BUNDLE_DIR/Danger.plist"
+[ -f "$PREF_BUNDLE_DIR/vi.lproj/Root.strings" ] || { echo "ERROR: vi.lproj missing" >&2; exit 1; }
 plutil_check "$PREF_ENTRY_DIR/CLTMDisabler.plist"
 echo "✓ Preferences bundle + PreferenceLoader entry staged"
 

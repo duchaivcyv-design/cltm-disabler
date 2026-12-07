@@ -1,0 +1,465 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>title</key>
+	<string>Warning</string>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>CLTM control</string>
+			<key>footerText</key>
+			<string>May make the device run hotter and reduce battery life.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Force hard-kill CLTM</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>CLTMHardKill</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Block CLTM initialization</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>CLTMBlockInit</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Hook all CLTM methods</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>CLTMBlockMethods</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Force all CLTM checks to NO</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>CLTMForceFalse</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>CPU</string>
+			<key>footerText</key>
+			<string>Lock and boost CPU frequency.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Lock CPU frequency</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>CPULocked</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>label</key>
+			<string>CPU frequency</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>CPUFrequency</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>validTitles</key>
+			<array>
+				<string>Low (1.2 GHz)</string>
+				<string>Medium (1.8 GHz)</string>
+				<string>High (2.4 GHz)</string>
+				<string>Max (3.0 GHz)</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<integer>0</integer>
+				<integer>1</integer>
+				<integer>2</integer>
+				<integer>3</integer>
+			</array>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>CPU boost</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>CPUBoostEnabled</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Lock minimum CPU frequency</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>CPUMinFreqLock</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Prioritize CPU performance</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>CPUPerfBiasHigh</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>GPU</string>
+			<key>footerText</key>
+			<string>Lock and boost GPU frequency.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Lock GPU frequency</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>GPULocked</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>label</key>
+			<string>GPU frequency</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>GPUFrequency</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>validTitles</key>
+			<array>
+				<string>Low (500 MHz)</string>
+				<string>Medium (800 MHz)</string>
+				<string>High (1200 MHz)</string>
+				<string>Max (1600 MHz)</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<integer>0</integer>
+				<integer>1</integer>
+				<integer>2</integer>
+				<integer>3</integer>
+			</array>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>GPU boost</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>GPUBoostEnabled</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Lock minimum GPU frequency</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>GPUMinFreqLock</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Auto boost</string>
+			<key>footerText</key>
+			<string>Raises frequency automatically when lag is detected.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Auto boost on lag</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>AutoBoost</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Aggressive auto boost</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>AutoBoostAggressive</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>label</key>
+			<string>Boost duration (ms)</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>BoostDuration</string>
+			<key>min</key>
+			<integer>1000</integer>
+			<key>max</key>
+			<integer>30000</integer>
+			<key>default</key>
+			<integer>5000</integer>
+			<key>showValue</key>
+			<true/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Display</string>
+			<key>footerText</key>
+			<string>Refresh rate and panel frequency changes.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Enable display frequency boost</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>DisplayBoostEnable</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>label</key>
+			<string>Refresh rate (Hz)</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>DisplayRefreshRate</string>
+			<key>min</key>
+			<integer>30</integer>
+			<key>max</key>
+			<integer>144</integer>
+			<key>default</key>
+			<integer>60</integer>
+			<key>showValue</key>
+			<true/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Unlock refresh rate (1–200 Hz)</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>DisplayHz</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Lock display at target Hz</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>LockDisplayHz</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Boost pixel frequency</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>BoostPixelFreq</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Unlock 120 Hz mode</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>Unlock120Hz</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Unlock 144 Hz mode</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>Unlock144Hz</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>label</key>
+			<string>Display unlock level (0–5)</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>DisplayUnlockLevel</string>
+			<key>min</key>
+			<integer>0</integer>
+			<key>max</key>
+			<integer>5</integer>
+			<key>default</key>
+			<integer>0</integer>
+			<key>showValue</key>
+			<true/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Max backlight power</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>PanelPowerMax</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Other</string>
+			<key>footerText</key>
+			<string>Keeps the disk from spinning down.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Prevent disk spin-down</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>PreventSpindown</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+	</array>
+</dict>
+</plist>

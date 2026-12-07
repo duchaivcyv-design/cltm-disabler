@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>title</key>
+	<string>Normal</string>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Core</string>
+			<key>footerText</key>
+			<string>Lower-risk options: state display, logging, monitoring and protection.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Disable CLTM (Comfort Long-Term Monitoring) state</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>CLTMDisabled</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Detailed logging</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>EnableDetailedLogging</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Monitor CPU temperature</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>MonitorCPUTemp</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Monitor memory</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>MonitorMemory</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Protection</string>
+			<key>footerText</key>
+			<string>These features help protect the device from overheating.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Extreme fire protection (10 safety levels)</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>FireProtectionEnable</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Triple redundant temperature monitoring</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>TripleRedundantMonitoring</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Aggressive fan control (100% at 60°C)</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>AggressiveFanControl</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Emergency shutdown at 95°C</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>EmergencyShutdown95C</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>CLTM emergency safety net (90°C fallback)</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>CLTMEmergencyNetSafety</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Media</string>
+			<key>footerText</key>
+			<string>Video codecs and frame rate limit.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Unlock video codecs (H.264/H.265 240 FPS)</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>CodecsUnlock</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Remove FPS cap (uncapped)</string>
+			<key>defaults</key>
+			<string>com.thermal.cltm.disabler</string>
+			<key>key</key>
+			<string>GPUFramerate</string>
+			<key>default</key>
+			<false/>
+			<key>postNotification</key>
+			<string>com.thermal.cltm.disabler/reload</string>
+		</dict>
+	</array>
+</dict>
+</plist>
