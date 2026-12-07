@@ -11,7 +11,8 @@ trap 'rm -rf -- "${stage:?}"' EXIT
 # Parse LUROS_ARCHITECTURE to get actual architectures
 case "$LUROS_ARCHITECTURE" in
     iphoneos-arm64e)
-        ARCHS="arm64e"
+        # Build arm64 + arm64e and lipo: Settings and daemons on roothide load arm64 images
+        ARCHS="arm64 arm64e"
         ;;
     iphoneos-arm64)
         # For rootless, build both arm64 and arm64e, then lipo
