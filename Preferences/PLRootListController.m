@@ -8,8 +8,10 @@
 - (NSArray *)specifiers {
     if (!_cltmSpecifiers) {
         _cltmSpecifiers = [[self loadSpecifiersFromPlistName:@"Root" target:self] retain];
-        NSLog(@"[CLTMDisabler] loaded %lu specifiers from Root.plist",
-              (unsigned long)[_cltmSpecifiers count]);
+        NSUInteger n = [_cltmSpecifiers count];
+        NSLog(@"[CLTMDisabler] loaded %lu specifiers from Root.plist", (unsigned long)n);
+        // DEBUG: show the count in the nav title so it can be read on-device without logs
+        self.title = [NSString stringWithFormat:@"DBG specs=%lu", (unsigned long)n];
     }
     return _cltmSpecifiers;
 }
