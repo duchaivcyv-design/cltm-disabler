@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Filter</key>
+	<dict>
+		<key>Bundles</key>
+		<array>
+			<string>com.apple.thermal</string>
+			<string>com.apple.ThermalMonitor</string>
+			<string>com.torrekie.Battman</string>
+			<string>com.apple.Preferences</string>
+			<string>com.apple.UIKit</string>
+			<string>com.apple.springboard</string>
+			<string>com.apple.GraphicsServices</string>
+			<string>com.apple.CoreGraphics</string>
+			<string>com.apple.QuartzCore</string>
+			<string>com.apple.DisplayServices</string>
+		</array>
+		<key>Executables</key>
+		<array>
+			<string>ThermalMonitor</string>
+			<string>thermalmonitord</string>
+			<string>Battman</string>
+			<string>Preferences</string>
+			<string>SpringBoard</string>
+			<string>mediaserverd</string>
+			<string>syslogd</string>
+			<string>usernotificationd</string>
+			<string>CommCenter</string>
+		</array>
+	</dict>
+</dict>
+</plist>

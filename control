@@ -1,0 +1,12 @@
+Package: com.thermal.cltm.disabler
+Name: CLTM Disabler
+Version: 1.0.0
+Architecture: iphoneos-arm64e
+Maintainer: Thermal Team <dev@thermal.local>
+Depends: firmware (>= 15.0), firmware (<= 17.0), mobilesubstrate (>= 0.9.5000)
+Author: Thermal Team
+Description: Disable CLTM (Comfort Long-Term Monitoring) thermal management state
+ This tweak disables the CLTM State indicator in Hardware Temperature section.
+ Shows "Using CLTMv2" and similar states will be disabled.
+ Supported: iOS 15.0 - 17.0
+Homepage: https://github.com/thermal/cltm-disabler
