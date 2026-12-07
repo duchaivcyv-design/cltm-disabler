@@ -2,6 +2,11 @@
 "Userspace" = "Không gian người dùng";
 "Turn off Wi-Fi and mobile data before rebooting userspace to avoid revocation." = "Hãy tắt Wi-Fi và dữ liệu di động trước khi khởi động lại không gian người dùng để tránh bị thu hồi.";
 "Reboot userspace" = "Khởi động lại không gian người dùng";
+"Language" = "Ngôn ngữ";
+"Follow device uses the phone's language." = "Theo máy dùng ngôn ngữ của điện thoại.";
+"Follow device" = "Theo máy";
+"Tiếng Việt" = "Tiếng Việt";
+"English" = "English";
 "Settings" = "Cài đặt";
 "Choose a group. Dangerous settings can damage the device and ask for confirmation first." = "Chọn một nhóm. Nhóm Nguy hiểm có thể làm hỏng máy và sẽ yêu cầu xác nhận trước khi mở.";
 "Normal" = "Bình thường";

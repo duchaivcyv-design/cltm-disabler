@@ -8,10 +8,30 @@ extern char **environ;
 
 static char kCLTMDangerWarnedKey;
 
-// Localized string from Root.strings (vi.lproj or base English), follows the device language.
+static NSBundle *CLTMBundle(void) {
+    return [NSBundle bundleForClass:[CLTMDisablerBaseController class]];
+}
+
+// Localized alert text from Root.strings, following the device language.
 static NSString *CLTMLocalized(NSString *key) {
-    NSBundle *bundle = [NSBundle bundleForClass:[CLTMDisablerBaseController class]];
-    return [bundle localizedStringForKey:key value:key table:@"Root"];
+    return [CLTMBundle() localizedStringForKey:key value:key table:@"Root"];
+}
+
+// User's language choice from the Language picker: 0 = follow device (default), 1 = Tiếng Việt, 2 = English.
+static NSInteger CLTMLanguageChoice(void) {
+    CFStringRef appID = CFSTR("com.thermal.cltm.disabler");
+    CFPreferencesAppSynchronize(appID);
+    CFPropertyListRef value = CFPreferencesCopyAppValue(CFSTR("CLTMLanguage"), appID);
+    NSInteger choice = 0;
+    if (value) {
+        if (CFGetTypeID(value) == CFNumberGetTypeID()) {
+            int n = 0;
+            CFNumberGetValue((CFNumberRef)value, kCFNumberIntType, &n);
+            choice = n;
+        }
+        CFRelease(value);
+    }
+    return choice;
 }
 
 @implementation CLTMDisablerBaseController
@@ -20,8 +40,8 @@ static NSString *CLTMLocalized(NSString *key) {
     return @"Root";
 }
 
-// PSListController's table reads its own _specifiers ivar, not the getter. Store there,
-// accessed through the runtime so no ivar layout is declared in our fake interface.
+// PSListController's table reads its own _specifiers ivar. Store there, accessed through
+// the runtime so no ivar layout is declared in our fake interface.
 - (NSArray *)specifiers {
     Ivar iv = class_getInstanceVariable([PSListController class], "_specifiers");
     if (!iv) {
@@ -31,11 +51,72 @@ static NSString *CLTMLocalized(NSString *key) {
 
     NSArray *current = object_getIvar(self, iv);
     if (!current) {
-        NSArray *loaded = [self loadSpecifiersFromPlistName:[self cltmPlistName] target:self];
+        NSString *name = [self cltmPlistName];
+        NSArray *loaded = [self loadSpecifiersFromPlistName:name target:self];
+        if (!loaded) {
+            // Shows on screen which page file failed, instead of a silent blank page.
+            self.title = [NSString stringWithFormat:@"Missing %@.plist", name];
+            loaded = [NSArray array];
+        }
+        [self cltm_applyLanguageToSpecifiers:loaded];
         object_setIvar(self, iv, [loaded retain]);
         current = object_getIvar(self, iv);
     }
     return current;
+}
+
+// Replaces labels, footers and option titles when the user picked Tiếng Việt or English.
+// "Follow device" leaves PSListController's own localization alone.
+// Each specifier maps 1:1 to an item in this page's plist, in order.
+- (void)cltm_applyLanguageToSpecifiers:(NSArray *)specs {
+    NSInteger choice = CLTMLanguageChoice();
+    if (choice == 0 || [specs count] == 0) {
+        return;
+    }
+
+    NSString *plistPath = [CLTMBundle() pathForResource:[self cltmPlistName] ofType:@"plist"];
+    NSArray *rawItems = [[NSDictionary dictionaryWithContentsOfFile:plistPath] objectForKey:@"items"];
+    if ([rawItems count] != [specs count]) {
+        NSLog(@"[CLTMDisabler] item/specifier count mismatch on %@ (%lu vs %lu)",
+              [self cltmPlistName], (unsigned long)[rawItems count], (unsigned long)[specs count]);
+        return;
+    }
+
+    // Vietnamese table; English needs no table because the plist keys are already English.
+    NSDictionary *vi = nil;
+    if (choice == 1) {
+        NSString *stringsPath = [CLTMBundle() pathForResource:[self cltmPlistName]
+                                                       ofType:@"strings"
+                                                  inDirectory:@"vi.lproj"];
+        vi = [NSDictionary dictionaryWithContentsOfFile:stringsPath];
+    }
+
+    for (NSUInteger i = 0; i < [specs count]; i++) {
+        id spec = [specs objectAtIndex:i];
+        NSDictionary *item = [rawItems objectAtIndex:i];
+
+        NSString *label = [item objectForKey:@"label"];
+        if (label && [spec respondsToSelector:@selector(setName:)]) {
+            NSString *translated = [vi objectForKey:label];
+            [spec setName:(translated ? translated : label)];
+        }
+
+        NSString *footer = [item objectForKey:@"footerText"];
+        if (footer && [spec respondsToSelector:@selector(setProperty:forKey:)]) {
+            NSString *translated = [vi objectForKey:footer];
+            [spec setProperty:(translated ? translated : footer) forKey:@"footerText"];
+        }
+
+        NSArray *titles = [item objectForKey:@"validTitles"];
+        if (titles && [spec respondsToSelector:@selector(setProperty:forKey:)]) {
+            NSMutableArray *localized = [NSMutableArray arrayWithCapacity:[titles count]];
+            for (NSString *t in titles) {
+                NSString *translated = [vi objectForKey:t];
+                [localized addObject:(translated ? translated : t)];
+            }
+            [spec setProperty:localized forKey:@"validTitles"];
+        }
+    }
 }
 
 @end
@@ -55,7 +136,6 @@ static NSString *CLTMLocalized(NSString *key) {
     [alert addAction:[UIAlertAction actionWithTitle:CLTMLocalized(@"Continue")
                                               style:UIAlertActionStyleDestructive
                                             handler:^(UIAlertAction *action) {
-        // Userspace reboot restarts launchd services; Settings will close itself.
         dispatch_async(dispatch_get_global_queue(0, 0), ^{
             // system() is unavailable on iOS SDKs, so spawn launchctl directly.
             pid_t pid = 0;
@@ -94,7 +174,7 @@ static NSString *CLTMLocalized(NSString *key) {
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
 
-    // Guard so presenting/dismissing the alert cannot re-trigger it for this instance.
+    // Guard so presenting and dismissing the alert cannot re-trigger it for this instance.
     if (objc_getAssociatedObject(self, &kCLTMDangerWarnedKey)) {
         return;
     }
