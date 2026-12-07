@@ -46,21 +46,28 @@ static NSInteger CLTMLanguageChoice(void) {
     Ivar iv = class_getInstanceVariable([PSListController class], "_specifiers");
     if (!iv) {
         NSLog(@"[CLTMDisabler] _specifiers ivar not found on PSListController");
-        return nil;
+        return [super specifiers]; // Fallback an toàn
     }
 
     NSArray *current = object_getIvar(self, iv);
-    if (!current) {
+    
+    // FIX QUAN TRỌNG: Kiểm tra cả trường hợp mảng rỗng (mảng rỗng được coi là true trong Obj-C)
+    if (current == nil || current.count == 0) {
         NSString *name = [self cltmPlistName];
         NSArray *loaded = [self loadSpecifiersFromPlistName:name target:self];
+        
         if (!loaded) {
             // Shows on screen which page file failed, instead of a silent blank page.
+            NSLog(@"[CLTMDisabler] Failed to load %@.plist", name);
             self.title = [NSString stringWithFormat:@"Missing %@.plist", name];
             loaded = [NSArray array];
+        } else {
+            [self cltm_applyLanguageToSpecifiers:loaded];
         }
-        [self cltm_applyLanguageToSpecifiers:loaded];
-        object_setIvar(self, iv, [loaded retain]);
-        current = object_getIvar(self, iv);
+        
+        // Lưu mảng đã load vào ivar của PSListController
+        object_setIvar(self, iv, loaded); 
+        current = loaded;
     }
     return current;
 }
@@ -75,6 +82,8 @@ static NSInteger CLTMLanguageChoice(void) {
     }
 
     NSString *plistPath = [CLTMBundle() pathForResource:[self cltmPlistName] ofType:@"plist"];
+    if (!plistPath) return;
+    
     NSArray *rawItems = [[NSDictionary dictionaryWithContentsOfFile:plistPath] objectForKey:@"items"];
     if ([rawItems count] != [specs count]) {
         NSLog(@"[CLTMDisabler] item/specifier count mismatch on %@ (%lu vs %lu)",
