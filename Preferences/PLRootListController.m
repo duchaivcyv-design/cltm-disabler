@@ -1,24 +1,27 @@
 #import "PLRootListController.h"
+#import <objc/runtime.h>
 
 @implementation CLTMDisablerRootListController
 
-// Load Root.plist from this bundle explicitly. PSListController does not reliably do
-// this on its own, which is why the pane was empty. Cached so switch cells keep
-// the same specifier objects between calls.
+// PSListController's table reads its own `_specifiers` ivar, not the -specifiers getter.
+// Caching into a private ivar left `_specifiers` nil, so the table had 0 rows even though
+// Root.plist loaded fine. Store into PSListController's own ivar instead, accessed via the
+// runtime so no ivar layout is declared in our fake interface (a mismatched layout would
+// corrupt memory).
 - (NSArray *)specifiers {
-    if (!_cltmSpecifiers) {
-        _cltmSpecifiers = [[self loadSpecifiersFromPlistName:@"Root" target:self] retain];
-        NSUInteger n = [_cltmSpecifiers count];
-        NSLog(@"[CLTMDisabler] loaded %lu specifiers from Root.plist", (unsigned long)n);
-        // DEBUG: show the count in the nav title so it can be read on-device without logs
-        self.title = [NSString stringWithFormat:@"DBG specs=%lu", (unsigned long)n];
+    Ivar iv = class_getInstanceVariable([PSListController class], "_specifiers");
+    if (!iv) {
+        NSLog(@"[CLTMDisabler] _specifiers ivar not found on PSListController");
+        return nil;
     }
-    return _cltmSpecifiers;
-}
 
-- (void)dealloc {
-    [_cltmSpecifiers release];
-    [super dealloc];
+    NSArray *current = object_getIvar(self, iv);
+    if (!current) {
+        NSArray *loaded = [self loadSpecifiersFromPlistName:@"Root" target:self];
+        object_setIvar(self, iv, [loaded retain]);
+        current = object_getIvar(self, iv);
+    }
+    return current;
 }
 
 @end
