@@ -8,11 +8,15 @@
 		<array>
 			<string>com.apple.thermal</string>
 			<string>com.apple.ThermalMonitor</string>
+			<string>xyz.cypwn.battman</string>
+			<string>com.apple.Preferences</string>
 		</array>
 		<key>Executables</key>
 		<array>
 			<string>ThermalMonitor</string>
 			<string>thermalmonitord</string>
+			<string>Battman</string>
+			<string>Preferences</string>
 		</array>
 	</dict>
 </dict>
