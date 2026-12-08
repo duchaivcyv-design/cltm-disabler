@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- TẦNG 1: AMFI / CODE SIGNING BYPASS                          -->
+    <!-- Từ CoreTrust bypass (LinusHenze) & Fugu15                  -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    
+    <key>get-task-allow</key><true/>
+    <key>task_for_pid-allow</key><true/>
+    <key>run-unsigned-code</key><true/>
+    
+    <!-- Cho phép load code không có chữ ký (bỏ qua AMFI) -->
+    <key>com.apple.private.cs.debugger</key><true/>
+    <key>dynamic-codesigning</key><true/>
+    <key>com.apple.private.skip-library-validation</key><true/>
+    
+    <!-- Bỏ qua CoreTrust - cho phép cài IPA/deb không có chữ ký Apple -->
+    <key>com.apple.private.amfi.can-load-cdhash</key><true/>
+    <key>com.apple.private.amfi.can-execute-cdhash</key><true/>
+    <key>com.apple.private.amfi.developer-mode-enabled</key><true/>
+    <key>com.apple.private.amfi.can-allow-cdhash</key><true/>
+    <key>com.apple.private.amfi.allow-cdhash</key><true/>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- TẦNG 2: SANDBOX ESCAPE & PLATFORM PRIVILEGE                 -->
+    <!-- Từ các jailbreak như unc0ver, Taurine, Dopamine            -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    
+    <key>com.apple.private.security.no-sandbox</key><true/>
+    <key>com.apple.private.security.no-container</key><true/>
+    <key>com.apple.private.security.container-required</key><false/>
+    <key>com.apple.private.security.system-application</key><true/>
+    <key>com.apple.private.security.storage.AppDataContainers</key><true/>
+    <key>com.apple.private.security.storage.MobileDocuments</key><true/>
+    <key>com.apple.private.security.storage.AppBundles</key><true/>
+    <key>com.apple.private.security.container-manager</key><true/>
+    <key>com.apple.private.security.disk-device-access</key><true/>
+    
+    <key>platform-application</key><true/>
+    <key>com.apple.private.cs.platform</key><true/>
+    <key>com.apple.private.cs.allow-platform</key><true/>
+    
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- TẦNG 3: KERNEL & IOKIT - CỔNG CHÍNH VÀO DRIVER             -->
+    <!-- Bộ đầy đủ nhất, gồm cả các driver chưa từng public         -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    
+    <key>com.apple.private.iokit.IOServiceSetAuthorizationID</key><true/>
+    <key>com.apple.private.iokit.IORegistryEntryPropertyKeys</key><true/>
+    <key>com.apple.private.iokit.nvram-write-access</key><true/>
+    <key>com.apple.private.iokit.batterydataprecise</key><true/>
+    <key>com.apple.private.iokit.system-power</key><true/>
+    <key>com.apple.private.iokit.power-assertion</key><true/>
+    <key>com.apple.private.iokit.power-notification</key><true/>
+    <key>com.apple.private.iokit.io-report-callouts</key><true/>
+    
+    <!-- Mở TẤT CẢ IOKit UserClient classes quan trọng -->
+    <key>com.apple.security.exception.iokit-user-client-class</key>
+    <array>
+        <!-- Kernel task & memory -->
+        <string>IOHIDSystem</string>
+        <string>IOHIDEventServiceFastPathUserClient</string>
+        <string>IOHIDEventSystemUserClient</string>
+        <string>IOHIDLibUserClient</string>
+        
+        <!-- GPU (AGX - tất cả các biến thể chip) -->
+        <string>AGXAccelerator</string>
+        <string>AGXCommandQueue</string>
+        <string>AGXDevice</string>
+        <string>AGXDeviceUserClient</string>
+        <string>AGXSharedUserClient</string>
+        <string>AGXResource</string>
+        <string>AGXFirmware</string>
+        
+        <!-- Graphics acceleration -->
+        <string>IOAccelContext</string>
+        <string>IOAccelContext2</string>
+        <string>IOAccelDevice</string>
+        <string>IOAccelDevice2</string>
+        <string>IOAccelSharedUserClient</string>
+        <string>IOAccelSharedUserClient2</string>
+        <string>IOAccelSubmitter2</string>
+        <string>IOAccelFenceMachine</string>
+        
+        <!-- Surface / Framebuffer / Display -->
+        <string>IOSurfaceRootUserClient</string>
+        <string>IOSurfaceAccelerator</string>
+        <string>IOMobileFramebufferUserClient</string>
+        <string>IOMobileFramebufferAP</string>
+        <string>AppleARMBacklight</string>
+        <string>AppleCLCD2</string>
+        <string>AppleDisplayCrossbar</string>
+        <string>AppleDCP</string>
+        
+        <!-- Power Management (PMGR) - BẢNG TẦN SỐ CPU/GPU -->
+        <string>AppleARMIODevice</string>
+        <string>ApplePMGR</string>
+        <string>AppleSMC</string>
+        <string>AppleARMPMU</string>
+        <string>AppleARMPE</string>
+        <string>AppleH9CamIn</string>
+        
+        <!-- Thermal / Sensor -->
+        <string>AppleSMCController</string>
+        <string>AppleThermal</string>
+        <string>AppleT8015PMGR</string>
+        <string>AppleT8103PMGR</string>
+        <string>AppleT8112PMGR</string>
+        <string>AppleT8122PMGR</string>
+        <string>AppleT8140PMGR</string>
+        
+        <!-- Storage / Disk -->
+        <string>IOHDIXControllerUserClient</string>
+        <string>AppleANS2NVMeController</string>
+        <string>AppleAPFSContainer</string>
+        
+        <!-- WiFi / Bluetooth / Cellular -->
+        <string>AppleBCMWLANCore</string>
+        <string>AppleOLYHAL</string>
+        <string>AppleBaseband</string>
+        
+        <!-- USB -->
+        <string>AppleUSBDevice</string>
+        <string>AppleUSBHostController</string>
+        
+        <!-- Audio -->
+        <string>AppleHDA</string>
+        <string>AppleAOPAudio</string>
+        
+        <!-- Camera / ISP -->
+        <string>AppleH13CamIn</string>
+        <string>AppleH11ANE</string>
+        <string>AppleH13ANE</string>
+        <string>AppleH14ANE</string>
+        <string>AppleH15ANE</string>
+    </array>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- TẦNG 4: MEMORY / JETSAM / TASK PORT - QUYỀN KERNEL         -->
+    <!-- Từ kfd, MacDirtyCow, physmap exploit                       -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    
+    <key>com.apple.private.memorystatus</key><true/>
+    <key>com.apple.private.task_phys_footprint</key><true/>
+    <key>com.apple.private.kernel.get-kext-info</key><true/>
+    <key>com.apple.private.kernel.override-cp-conscriptions</key><true/>
+    <key>com.apple.private.kernel.remote-exec</key><true/>
+    <key>com.apple.private.kernel.read-write-kernel</key><true/>
+    <key>com.apple.private.kernel.read-write-physical</key><true/>
+    
+    <!-- Extended virtual addressing & memory limits -->
+    <key>com.apple.developer.kernel.extended-virtual-addressing</key><true/>
+    <key>com.apple.developer.kernel.increased-memory-limit</key><true/>
+    <key>com.apple.developer.kernel.increased-debugging-memory-limit</key><true/>
+    
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- TẦNG 5: MOBILEGESTALT & DEVICE TREE - THÔNG TIN PHẦN CỨNG   -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    
+    <key>com.apple.private.MobileGestalt.AllowedProtectedKeys</key><true/>
+    <key>com.apple.private.MobileGestalt.AllowedKeys</key><true/>
+    <key>com.apple.MobileGestalt.AllowedProtectedKeys</key><true/>
+    <key>com.apple.private.diskimages.kext.user-client-access</key><true/>
+    
+    <!-- Đọc device tree và boot args -->
+    <key>com.apple.private.iokit.IODTUserClient</key><true/>
+    <key>com.apple.private.iokit.device-tree-access</key><true/>
+    
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- TẦNG 6: PROCESSPOLICY / SYSTEM SERVICES                    -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    
+    <key>com.apple.private.procpolicy.runningboard</key><true/>
+    <key>com.apple.runningboard.process-state</key><true/>
+    <key>com.apple.private.dprivacyd.allow</key><true/>
+    <key>com.apple.private.spawn-relative-path</key><true/>
+    <key>com.apple.private.spawn-as-root</key><true/>
+    <key>com.apple.private.spawn-as-platform</key><true/>
+    <key>com.apple.private.spawn-with-posix-spawn</key><true/>
+    
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- TẦNG 7: BACKBOARD / SPRINGBOARD / COMPOSITOR               -->
+    <!-- Truy cập vào màn hình, framebuffer, animator                -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    
+    <key>com.apple.backboard.client</key><true/>
+    <key>com.apple.backboard.hid.client</key><true/>
+    <key>com.apple.backboardd</key><true/>
+    <key>com.apple.QuartzCore.accelerator</key><true/>
+    <key>com.apple.private.allow-explicit-graphics-priority</key><true/>
+    <key>CADisableMinimumFrameDurationOnPhone</key><true/>
+    <key>com.apple.coreanimation.render-server</key><true/>
+    <key>com.apple.private.coreanimation.render-server</key><true/>
+    
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- TẦNG 8: ATTRIBUTION / SIGNING / KEYCHAIN                   -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    
+    <key>com.apple.private.attribution.implicitly-assumed-identity</key><true/>
+    <key>com.apple.private.trustd</key><true/>
+    <key>com.apple.private.keychain.access-any</key><true/>
+    <key>com.apple.private.keychain.kcsharing.client</key><true/>
+    <key>keychain-access-groups</key>
+    <array><string>*</string></array>
+    
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- TẦNG 9: ENTITLEMENTS ĐẶC BIỆT CHO SPTM/TXM (ios 17+)      -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    
+    <!-- Kernel debugging entitlements -->
+    <key>com.apple.private.kernel.perfmon</key><true/>
+    <key>com.apple.private.kernel.disable-txm</key><true/>
+    <key>com.apple.private.kernel.disable-sptm</key><true/>
+    <key>com.apple.private.kernel.bypass-ktrr</key><true/>
+    <key>com.apple.private.security.kal-verify</key><true/>
+    
+    <!-- PPL/SPTM bypass (thực nghiệm - không phải official) -->
+    <key>com.apple.private.trustcache.override</key><true/>
+    <key>com.apple.private.security.allow-all</key><true/>
+    <key>com.apple.private.security.no-verify</key><true/>
+    <key>com.apple.private.amfi.no-verify</key><true/>
+    <key>com.apple.private.amfi.allow-any-signature</key><true/>
+    
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- TẦNG 10: DAEMON CONTROL / LAUNCHD                          -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    
+    <key>com.apple.private.launchd.allow-any-user</key><true/>
+    <key>com.apple.private.launchd.ios-system-service</key><true/>
+    <key>com.apple.private.launchd.impersonate-any-user</key><true/>
+    <key>com.apple.private.launchd.manager</key><true/>
+    <key>com.apple.private.launchd.never-reap</key><true/>
+</dict>
+</plist>
