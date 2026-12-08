@@ -4,6 +4,7 @@
 #import <spawn.h>
 #import <unistd.h>
 #import <dispatch/dispatch.h>
+#import <sys/sysctl.h>
 
 extern char **environ;
 
@@ -34,6 +35,130 @@ static NSBundle *CLTMControllerBundle(id target) {
 static NSString *CLTMLocalized(NSString *key) {
     NSBundle *b = [NSBundle bundleForClass:[CLTMDisablerBaseController class]];
     return [b localizedStringForKey:key value:key table:@"Root"];
+}
+
+// Detect chip model for frequency labels
+static NSString* get_chip_name(void) {
+    char model[256] = {0};
+    size_t len = sizeof(model);
+    sysctlbyname("hw.machine", model, &len, NULL, 0);
+    NSString *machineModel = [NSString stringWithUTF8String:model];
+    
+    // Map to chip name (A7+ only; A5/A5X/A6 not supported)
+    if ([machineModel hasPrefix:@"iPhone6"]) return @"A8/A8X";
+    if ([machineModel hasPrefix:@"iPhone7"]) return @"A9/A9X";
+    if ([machineModel hasPrefix:@"iPhone8"]) return @"A11";
+    if ([machineModel hasPrefix:@"iPhone9"]) return @"A11";
+    if ([machineModel hasPrefix:@"iPhone10,1"] || [machineModel hasPrefix:@"iPhone10,2"]) return @"A11";
+    if ([machineModel hasPrefix:@"iPhone10"]) return @"A11";
+    if ([machineModel hasPrefix:@"iPhone11,2"]) return @"A12";
+    if ([machineModel hasPrefix:@"iPhone11,4"]) return @"A12";
+    if ([machineModel hasPrefix:@"iPhone11,6"]) return @"A12";
+    if ([machineModel hasPrefix:@"iPhone11,8"]) return @"A13";
+    if ([machineModel hasPrefix:@"iPhone12,1"]) return @"A14";
+    if ([machineModel hasPrefix:@"iPhone12,3"]) return @"A14";
+    if ([machineModel hasPrefix:@"iPhone12,5"]) return @"A14";
+    if ([machineModel hasPrefix:@"iPhone13,1"]) return @"A15";
+    if ([machineModel hasPrefix:@"iPhone13,2"]) return @"A15";
+    if ([machineModel hasPrefix:@"iPhone13,3"]) return @"A15 Pro";
+    if ([machineModel hasPrefix:@"iPhone13,4"]) return @"A15 Pro";
+    if ([machineModel hasPrefix:@"iPhone14,2"]) return @"A15 Pro";
+    if ([machineModel hasPrefix:@"iPhone14,3"]) return @"A15 Pro";
+    if ([machineModel hasPrefix:@"iPhone14,4"]) return @"A15";
+    if ([machineModel hasPrefix:@"iPhone14,5"]) return @"A15";
+    if ([machineModel hasPrefix:@"iPhone14,7"]) return @"A16";
+    if ([machineModel hasPrefix:@"iPhone14,8"]) return @"A16";
+    if ([machineModel hasPrefix:@"iPhone15,1"]) return @"A17 Pro";
+    if ([machineModel hasPrefix:@"iPhone15,2"]) return @"A17 Pro";
+    if ([machineModel hasPrefix:@"iPhone15,3"]) return @"A17 Pro";
+    if ([machineModel hasPrefix:@"iPhone15,4"]) return @"A17 Pro";
+    if ([machineModel hasPrefix:@"iPhone16,1"]) return @"A18";
+    if ([machineModel hasPrefix:@"iPhone16,2"]) return @"A18";
+    if ([machineModel hasPrefix:@"iPhone16,3"]) return @"A18 Pro";
+    if ([machineModel hasPrefix:@"iPhone16,4"]) return @"A18 Pro";
+    if ([machineModel hasPrefix:@"iPhone17,1"]) return @"A19";
+    if ([machineModel hasPrefix:@"iPhone17,2"]) return @"A19";
+    if ([machineModel hasPrefix:@"iPhone17,3"]) return @"A19 Pro";
+    if ([machineModel hasPrefix:@"iPhone17,4"]) return @"A19 Pro";
+    if ([machineModel hasPrefix:@"iPhone18,1"]) return @"A20";
+    if ([machineModel hasPrefix:@"iPhone18,2"]) return @"A20";
+    if ([machineModel hasPrefix:@"iPhone18,3"]) return @"A20 Pro";
+    if ([machineModel hasPrefix:@"iPhone18,4"]) return @"A20 Pro";
+    return @"Unknown";
+}
+
+// Get CPU frequency labels for current chip
+static NSArray* get_cpu_freq_titles(void) {
+    NSString *chip = get_chip_name();
+    
+    if ([chip hasPrefix:@"A8"]) {
+        return @[@"Low (800 MHz)", @"Medium (1000 MHz)", @"High (1200 MHz)", @"Max (1400 MHz)"];
+    } else if ([chip hasPrefix:@"A9"]) {
+        return @[@"Low (1000 MHz)", @"Medium (1300 MHz)", @"High (1600 MHz)", @"Max (1850 MHz)"];
+    } else if ([chip hasPrefix:@"A11"]) {
+        return @[@"Low (1200 MHz)", @"Medium (1800 MHz)", @"High (2100 MHz)", @"Max (2440 MHz)"];
+    } else if ([chip isEqualToString:@"A12"]) {
+        return @[@"Low (1400 MHz)", @"Medium (1900 MHz)", @"High (2200 MHz)", @"Max (2540 MHz)"];
+    } else if ([chip isEqualToString:@"A13"]) {
+        return @[@"Low (1500 MHz)", @"Medium (2050 MHz)", @"High (2400 MHz)", @"Max (2700 MHz)"];
+    } else if ([chip isEqualToString:@"A14"]) {
+        return @[@"Low (1600 MHz)", @"Medium (2200 MHz)", @"High (2650 MHz)", @"Max (3050 MHz)"];
+    } else if ([chip hasPrefix:@"A15"]) {
+        return @[@"Low (1800 MHz)", @"Medium (2400 MHz)", @"High (2850 MHz)", @"Max (3300 MHz)"];
+    } else if ([chip isEqualToString:@"A16"]) {
+        return @[@"Low (1900 MHz)", @"Medium (2500 MHz)", @"High (3000 MHz)", @"Max (3500 MHz)"];
+    } else if ([chip hasPrefix:@"A17"]) {
+        return @[@"Low (2000 MHz)", @"Medium (2700 MHz)", @"High (3300 MHz)", @"Max (3850 MHz)"];
+    } else if ([chip hasPrefix:@"A18"]) {
+        return @[@"Low (2000 MHz)", @"Medium (2700 MHz)", @"High (3100 MHz)", @"Max (3500 MHz)"];
+    } else if ([chip isEqualToString:@"A19"]) {
+        return @[@"Low (2050 MHz)", @"Medium (2750 MHz)", @"High (3150 MHz)", @"Max (3650 MHz)"];
+    } else if ([chip hasPrefix:@"A19 Pro"]) {
+        return @[@"Low (2050 MHz)", @"Medium (2800 MHz)", @"High (3200 MHz)", @"Max (3700 MHz)"];
+    } else if ([chip isEqualToString:@"A20"]) {
+        return @[@"Low (2100 MHz)", @"Medium (2800 MHz)", @"High (3200 MHz)", @"Max (3700 MHz)"];
+    } else if ([chip hasPrefix:@"A20 Pro"]) {
+        return @[@"Low (2100 MHz)", @"Medium (2800 MHz)", @"High (3300 MHz)", @"Max (3750 MHz)"];
+    }
+    
+    return @[@"Low", @"Medium", @"High", @"Max"];
+}
+
+// Get GPU frequency labels for current chip
+static NSArray* get_gpu_freq_titles(void) {
+    NSString *chip = get_chip_name();
+    
+    if ([chip hasPrefix:@"A8"]) {
+        return @[@"Low (200 MHz)", @"Medium (300 MHz)", @"High (375 MHz)", @"Max (450 MHz)"];
+    } else if ([chip hasPrefix:@"A9"]) {
+        return @[@"Low (300 MHz)", @"Medium (450 MHz)", @"High (525 MHz)", @"Max (600 MHz)"];
+    } else if ([chip hasPrefix:@"A11"]) {
+        return @[@"Low (500 MHz)", @"Medium (800 MHz)", @"High (975 MHz)", @"Max (1150 MHz)"];
+    } else if ([chip isEqualToString:@"A12"]) {
+        return @[@"Low (600 MHz)", @"Medium (900 MHz)", @"High (1075 MHz)", @"Max (1250 MHz)"];
+    } else if ([chip isEqualToString:@"A13"]) {
+        return @[@"Low (700 MHz)", @"Medium (1000 MHz)", @"High (1175 MHz)", @"Max (1350 MHz)"];
+    } else if ([chip isEqualToString:@"A14"]) {
+        return @[@"Low (1000 MHz)", @"Medium (1350 MHz)", @"High (1525 MHz)", @"Max (1700 MHz)"];
+    } else if ([chip hasPrefix:@"A15"]) {
+        return @[@"Low (1200 MHz)", @"Medium (1500 MHz)", @"High (1650 MHz)", @"Max (1800 MHz)"];
+    } else if ([chip isEqualToString:@"A16"]) {
+        return @[@"Low (1600 MHz)", @"Medium (2000 MHz)", @"High (2250 MHz)", @"Max (2500 MHz)"];
+    } else if ([chip hasPrefix:@"A17"]) {
+        return @[@"Low (1700 MHz)", @"Medium (2100 MHz)", @"High (2350 MHz)", @"Max (2600 MHz)"];
+    } else if ([chip hasPrefix:@"A18"]) {
+        return @[@"Low (1800 MHz)", @"Medium (2250 MHz)", @"High (2575 MHz)", @"Max (2900 MHz)"];
+    } else if ([chip isEqualToString:@"A19"]) {
+        return @[@"Low (1850 MHz)", @"Medium (2300 MHz)", @"High (2625 MHz)", @"Max (2950 MHz)"];
+    } else if ([chip hasPrefix:@"A19 Pro"]) {
+        return @[@"Low (1850 MHz)", @"Medium (2350 MHz)", @"High (2675 MHz)", @"Max (3000 MHz)"];
+    } else if ([chip isEqualToString:@"A20"]) {
+        return @[@"Low (1900 MHz)", @"Medium (2300 MHz)", @"High (2650 MHz)", @"Max (3000 MHz)"];
+    } else if ([chip hasPrefix:@"A20 Pro"]) {
+        return @[@"Low (1900 MHz)", @"Medium (2400 MHz)", @"High (2750 MHz)", @"Max (3100 MHz)"];
+    }
+    
+    return @[@"Low", @"Medium", @"High", @"Max"];
 }
 
 static NSInteger CLTMLanguageChoice(void) {
@@ -164,6 +289,7 @@ static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
             loaded = [NSArray array];
         } else {
             [self cltm_applyLanguageToSpecifiers:loaded];
+            [self cltm_updateFrequencyLabels:loaded];  // Update frequency titles
         }
 
         if (iv) {
@@ -172,6 +298,24 @@ static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
         current = loaded;
     }
     return current;
+}
+
+- (void)cltm_updateFrequencyLabels:(NSArray *)specs {
+    // Find CPU and GPU frequency specifiers and update their titles
+    for (id spec in specs) {
+        if (![spec respondsToSelector:@selector(propertyForKey:)]) continue;
+        
+        NSString *key = [spec propertyForKey:@"key"];
+        if (!key) continue;
+        
+        if ([key isEqualToString:@"CPUFrequency"]) {
+            NSArray *titles = get_cpu_freq_titles();
+            [spec setProperty:titles forKey:@"validTitles"];
+        } else if ([key isEqualToString:@"GPUFrequency"]) {
+            NSArray *titles = get_gpu_freq_titles();
+            [spec setProperty:titles forKey:@"validTitles"];
+        }
+    }
 }
 
 - (void)cltm_applyLanguageToSpecifiers:(NSArray *)specs {

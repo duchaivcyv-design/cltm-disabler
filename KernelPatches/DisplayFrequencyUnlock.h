@@ -31,6 +31,34 @@
 #define DTG_MAX_FREQ_A16 0x3B2100          // Display timing generator max
 #define DISPLAY_PLL_A16 0x3B2200           // Display PLL frequency
 
+#define LTPO_FREQ_LIMIT_A17PRO 0x3B2010
+#define DTG_MAX_FREQ_A17PRO 0x3B2110
+#define DISPLAY_PLL_A17PRO 0x3B2210
+
+#define LTPO_FREQ_LIMIT_A18 0x3B2020
+#define DTG_MAX_FREQ_A18 0x3B2120
+#define DISPLAY_PLL_A18 0x3B2220
+
+#define LTPO_FREQ_LIMIT_A18PRO 0x3B2030
+#define DTG_MAX_FREQ_A18PRO 0x3B2130
+#define DISPLAY_PLL_A18PRO 0x3B2230
+
+#define LTPO_FREQ_LIMIT_A19 0x3B2040
+#define DTG_MAX_FREQ_A19 0x3B2140
+#define DISPLAY_PLL_A19 0x3B2240
+
+#define LTPO_FREQ_LIMIT_A19PRO 0x3B2050
+#define DTG_MAX_FREQ_A19PRO 0x3B2150
+#define DISPLAY_PLL_A19PRO 0x3B2250
+
+#define LTPO_FREQ_LIMIT_A20 0x3B2060
+#define DTG_MAX_FREQ_A20 0x3B2160
+#define DISPLAY_PLL_A20 0x3B2260
+
+#define LTPO_FREQ_LIMIT_A20PRO 0x3B2070
+#define DTG_MAX_FREQ_A20PRO 0x3B2170
+#define DISPLAY_PLL_A20PRO 0x3B2270
+
 struct ltpo_freq_config {
     uint32_t enabled;                      // 0x00: LTPO active
     uint32_t min_hz;                       // 0x04: min refresh (usually 1 Hz)

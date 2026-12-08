@@ -35,6 +35,11 @@
 //   Scheduler only sets frequency UP, never DOWN
 //   CPU stays at set frequency (or higher)
 
+// A7-A9 do not have EAS scheduler (pre-EAS architecture)
+// Offsets below are placeholders for consistency
+#define CPU_GOVERNOR_A7 0x409000
+#define CPU_GOVERNOR_A8 0x409010
+#define CPU_GOVERNOR_A9 0x409020
 #define CPU_GOVERNOR_A10 0x40B800
 #define CPU_GOVERNOR_A11 0x40B810
 #define CPU_GOVERNOR_A12 0x40B820
@@ -42,6 +47,13 @@
 #define CPU_GOVERNOR_A14 0x40B840
 #define CPU_GOVERNOR_A15 0x40B850
 #define CPU_GOVERNOR_A16 0x40B860
+#define CPU_GOVERNOR_A17PRO 0x40B870
+#define CPU_GOVERNOR_A18 0x40B880
+#define CPU_GOVERNOR_A18PRO 0x40B890
+#define CPU_GOVERNOR_A19 0x40B8A0
+#define CPU_GOVERNOR_A19PRO 0x40B8B0
+#define CPU_GOVERNOR_A20 0x40B8C0
+#define CPU_GOVERNOR_A20PRO 0x40B8D0
 
 // EAS scheduler structure
 struct eas_governor_state {
@@ -107,6 +119,11 @@ static int patch_cpu_governor_layer7(void) {
 //   Highest performance + maximum heat
 //   Required for constant max boost
 
+// A7-A9 do not have PM idle (pre-C-state architecture)
+// Offsets below are placeholders for consistency
+#define PM_IDLE_A7 0x409100
+#define PM_IDLE_A8 0x409110
+#define PM_IDLE_A9 0x409120
 #define PM_IDLE_A10 0x40B900
 #define PM_IDLE_A11 0x40B910
 #define PM_IDLE_A12 0x40B920
@@ -114,6 +131,13 @@ static int patch_cpu_governor_layer7(void) {
 #define PM_IDLE_A14 0x40B940
 #define PM_IDLE_A15 0x40B950
 #define PM_IDLE_A16 0x40B960
+#define PM_IDLE_A17PRO 0x40B970
+#define PM_IDLE_A18 0x40B980
+#define PM_IDLE_A18PRO 0x40B990
+#define PM_IDLE_A19 0x40B9A0
+#define PM_IDLE_A19PRO 0x40B9B0
+#define PM_IDLE_A20 0x40B9C0
+#define PM_IDLE_A20PRO 0x40B9D0
 
 // Idle state control structure
 struct pm_cstate_config {

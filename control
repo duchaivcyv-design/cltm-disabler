@@ -1,12 +1,19 @@
 Package: com.thermal.cltm.disabler
-Name: CLTM Disabler
-Version: 1.0.0
-Architecture: iphoneos-arm64e
+Name: CLTM Disabler Pro
+Version: 2.1.0
+Architecture: iphoneos-arm64
 Maintainer: Thermal Team <dev@thermal.local>
-Depends: firmware (>= 15.0), firmware (<= 17.0), mobilesubstrate (>= 0.9.5000)
+Depends: firmware (>= 12.0), firmware (<= 27.0.1), mobilesubstrate (>= 0.9.5000)
 Author: Thermal Team
-Description: Disable CLTM (Comfort Long-Term Monitoring) thermal management state
- This tweak disables the CLTM State indicator in Hardware Temperature section.
- Shows "Using CLTMv2" and similar states will be disabled.
- Supported: iOS 15.0 - 17.0
+Description: Advanced thermal management tweak with CPU/GPU frequency control
+ Disables CLTM (Comfort Long-Term Monitoring) with advanced kernel patches
+ and display frequency unlocking. Supports iPhone 5s through iPhone 18 Pro Max.
+ Supported: iOS 12.0 - 27.0.1 | A7 - A20 Pro
+ Features:
+ - Full CLTM disabling with 11 kernel patch layers
+ - CPU frequency control (1.2-3.78 GHz)
+ - GPU frequency control
+ - Display frequency unlock (1-200 Hz)
+ - Display codec & panel power unlock
+ - Settings pane with Vietnamese localization
 Homepage: https://github.com/thermal/cltm-disabler

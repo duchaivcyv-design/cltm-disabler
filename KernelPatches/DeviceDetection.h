@@ -85,15 +85,37 @@ static void log_device_info(void) {
     os_log(OS_LOG_DEFAULT, "GPU Register Base: 0x%llx", info.gpu_freq_base);
     
     // Check iOS compatibility
-    if (info.ios_major >= 15 && info.ios_major <= 17) {
-        os_log(OS_LOG_DEFAULT, "✓ iOS version compatible (15.0-17.0)");
+    if (info.ios_major >= 12 && info.ios_major <= 27) {
+        os_log(OS_LOG_DEFAULT, "✓ iOS version compatible (12.0-27.0.1)");
     } else {
         os_log(OS_LOG_DEFAULT, "⚠ iOS version %d may not be fully supported", info.ios_major);
     }
     
     // Check chip support
     if (info.chip != CHIP_UNKNOWN) {
-        os_log(OS_LOG_DEFAULT, "✓ Chip A%d supported", info.chip + 10);
+        const char* chip_name = "";
+        switch (info.chip) {
+            case CHIP_A7: chip_name = "A7 (iPhone 5s)"; break;
+            case CHIP_A8: chip_name = "A8 (iPhone 6)"; break;
+            case CHIP_A9: chip_name = "A9 (iPhone 6s)"; break;
+            case CHIP_A10: chip_name = "A10 (iPhone 7)"; break;
+            case CHIP_A11: chip_name = "A11 (iPhone 8/X)"; break;
+            case CHIP_A12: chip_name = "A12 (iPhone XS/XR)"; break;
+            case CHIP_A13: chip_name = "A13 (iPhone 11)"; break;
+            case CHIP_A14: chip_name = "A14 (iPhone 12)"; break;
+            case CHIP_A15: chip_name = "A15 (iPhone 13)"; break;
+            case CHIP_A15_PRO: chip_name = "A15 Pro (iPhone 13 Pro)"; break;
+            case CHIP_A16: chip_name = "A16 (iPhone 14 Pro)"; break;
+            case CHIP_A17_PRO: chip_name = "A17 Pro (iPhone 15 Pro)"; break;
+            case CHIP_A18: chip_name = "A18 (iPhone 16)"; break;
+            case CHIP_A18_PRO: chip_name = "A18 Pro (iPhone 16 Pro)"; break;
+            case CHIP_A19: chip_name = "A19 (iPhone 17)"; break;
+            case CHIP_A19_PRO: chip_name = "A19 Pro (iPhone 17 Pro)"; break;
+            case CHIP_A20: chip_name = "A20 (iPhone 18)"; break;
+            case CHIP_A20_PRO: chip_name = "A20 Pro (iPhone 18 Pro)"; break;
+            default: chip_name = "Unknown"; break;
+        }
+        os_log(OS_LOG_DEFAULT, "✓ Chip %s supported", chip_name);
     } else {
         os_log(OS_LOG_DEFAULT, "⚠ Unknown chip - using fallback registers");
     }

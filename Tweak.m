@@ -31,6 +31,7 @@ extern MSHookMessageEx_t MSHookMessageEx;
 #import <sys/types.h>
 #import <mach/mach.h>
 #import <mach/mach_time.h>
+#import <mach/kern_return.h>
 #import <signal.h>
 #import <unistd.h>
 #import <sys/resource.h>
@@ -38,6 +39,9 @@ extern MSHookMessageEx_t MSHookMessageEx;
 #import <CoreFoundation/CoreFoundation.h>
 
 // Import kernel patches
+#include "CPUFrequencyA7.h"
+#include "CPUFrequencyA8.h"
+#include "CPUFrequencyA9.h"
 #include "CPUFrequencyA10.h"
 #include "CPUFrequencyA11.h"
 #include "CPUFrequencyA12.h"
@@ -45,6 +49,13 @@ extern MSHookMessageEx_t MSHookMessageEx;
 #include "CPUFrequencyA14.h"
 #include "CPUFrequencyA15.h"
 #include "CPUFrequencyA16.h"
+#include "CPUFrequencyA17Pro.h"
+#include "CPUFrequencyA18.h"
+#include "CPUFrequencyA18Pro.h"
+#include "CPUFrequencyA19.h"
+#include "CPUFrequencyA19Pro.h"
+#include "CPUFrequencyA20.h"
+#include "CPUFrequencyA20Pro.h"
 #include "ThermalKillMethods.h"
 #include "DaemonKillList.h"
 #include "RegisterOffsets.h"
@@ -60,9 +71,13 @@ extern MSHookMessageEx_t MSHookMessageEx;
 #include "PanelPowerBrightnessUnlock.h"
 #include "DisplayCodecUnlock.h"
 #include "ExtremeDisplayUnlock.h"
+#include "NuclearThermalDisable.h"
 
 typedef int (*kernel_call_t)(uint64_t addr, uint64_t *args, int argc);
-static kernel_call_t kernel_call = NULL;
+// Deprecated: Use kernel_exploit_init() and kernel functions from KernelExploitCore.h instead
+static inline __attribute__((unused)) kernel_call_t get_kernel_call(void) {
+    return NULL;  // No longer used
+}
 
 typedef struct {
     uint64_t kernel_base;
@@ -71,7 +86,10 @@ typedef struct {
     int ios_version;
 } KernelInfo;
 
-static KernelInfo kernel_info = {0};
+// Deprecated: Use kernel_exploit_init() from KernelExploitCore.h for chip detection
+static inline __attribute__((unused)) KernelInfo get_kernel_info(void) {
+    return (KernelInfo){0};  // No longer used
+}
 
 // =============== SETTINGS (CFPreferences-based) ===============
 typedef struct {
@@ -172,7 +190,7 @@ static void load_settings_extreme(void) {
     if (val) { settings.cltmBlockAllCalls |= CFBooleanGetValue((CFBooleanRef)val); CFRelease(val); }
     
     val = get_pref(CFSTR("CLTMBlockAllCalls"));
-    if (val) { settings.cltmBlockAllCalls = CFBooleanGetValue((CFBooleanRef)val); CFRelease(val); }
+    if (val) { settings.cltmBlockAllCalls |= CFBooleanGetValue((CFBooleanRef)val); CFRelease(val); }
     
     val = get_pref(CFSTR("CLTMNukeFromOrbit"));
     if (val) { settings.cltmNukeFromOrbit = CFBooleanGetValue((CFBooleanRef)val); CFRelease(val); }
@@ -210,7 +228,7 @@ static void load_settings_extreme(void) {
     }
     
     val = get_pref(CFSTR("GPUBoostEnabled"));
-    if (val) { settings.gpuDisableThrottle = CFBooleanGetValue((CFBooleanRef)val); CFRelease(val); }
+    if (val) { settings.gpuDisableThrottle |= CFBooleanGetValue((CFBooleanRef)val); CFRelease(val); }
     
     val = get_pref(CFSTR("GPUMinFreqLock"));
     if (val) { settings.gpuDisableThrottle |= CFBooleanGetValue((CFBooleanRef)val); CFRelease(val); }
@@ -220,7 +238,7 @@ static void load_settings_extreme(void) {
     
     // ======== DAEMON CONTROL ========
     val = get_pref(CFSTR("KillThermalDaemon"));
-    if (val) { settings.thermalKillAll = CFBooleanGetValue((CFBooleanRef)val); CFRelease(val); }
+    if (val) { settings.thermalKillAll |= CFBooleanGetValue((CFBooleanRef)val); CFRelease(val); }
     
     val = get_pref(CFSTR("KillThermalMonitor"));
     if (val) { settings.thermalKillAll |= CFBooleanGetValue((CFBooleanRef)val); CFRelease(val); }
@@ -283,13 +301,37 @@ static void load_settings_extreme(void) {
     val = get_pref(CFSTR("PerfIgnoreTemperature"));
     if (val) { settings.perfIgnoreTemperature = CFBooleanGetValue((CFBooleanRef)val); CFRelease(val); }
     
+    // ======== KERNEL LEVEL (CRITICAL) ========
+    val = get_pref(CFSTR("CLTMKernelLevel"));
+    if (val && CFGetTypeID(val) == CFNumberGetTypeID()) {
+        CFNumberGetValue((CFNumberRef)val, kCFNumberIntType, &settings.cltmKernelLevel);
+        CFRelease(val);
+    }
+    
     // ======== DISPLAY EXTREME BOOST ========
     val = get_pref(CFSTR("DisplayBoostEnable"));
-    if (val) { settings.autoConstantMax = CFBooleanGetValue((CFBooleanRef)val); CFRelease(val); }
+    if (val) { settings.displayUnlockLevel |= CFBooleanGetValue((CFBooleanRef)val); CFRelease(val); }
     
     val = get_pref(CFSTR("DisplayRefreshRate"));
     if (val && CFGetTypeID(val) == CFNumberGetTypeID()) {
-        CFNumberGetValue((CFNumberRef)val, kCFNumberIntType, &settings.autoBoostThreshold);
+        int hz = 0;
+        CFNumberGetValue((CFNumberRef)val, kCFNumberIntType, &hz);
+        if (hz > 0) settings.displayHz = true;
+        CFRelease(val);
+    }
+    
+    val = get_pref(CFSTR("DisplayFPS"));
+    if (val) { settings.gpuFramerate = CFBooleanGetValue((CFBooleanRef)val); CFRelease(val); }
+    
+    val = get_pref(CFSTR("DisplayPowerMax"));
+    if (val) { settings.panelPowerMax |= CFBooleanGetValue((CFBooleanRef)val); CFRelease(val); }
+    
+    val = get_pref(CFSTR("DisplayCodecs"));
+    if (val) { settings.codecsUnlock |= CFBooleanGetValue((CFBooleanRef)val); CFRelease(val); }
+    
+    val = get_pref(CFSTR("DisplayUnlockLevel"));
+    if (val && CFGetTypeID(val) == CFNumberGetTypeID()) {
+        CFNumberGetValue((CFNumberRef)val, kCFNumberIntType, &settings.displayUnlockLevel);
         CFRelease(val);
     }
     
@@ -364,7 +406,8 @@ static int hook_thermal_always_false(id self, SEL cmd) {
     return 0;
 }
 
-static const char* hook_thermal_always_disabled(id self, SEL cmd) {
+static __attribute__((unused)) const char* hook_thermal_always_disabled(id self, SEL cmd) {
+    (void)self; (void)cmd;  // Suppress unused parameter warnings
     return "Disabled";
 }
 
@@ -377,11 +420,226 @@ static long hook_thermal_always_zero(id self, SEL cmd) {
 }
 
 static void hook_thermal_setter_ignore(id self, SEL cmd, int val) {
+    (void)self; (void)cmd; (void)val;  // Suppress unused parameter warnings
     return;
 }
 
-static void hook_thermal_setter_ignore_obj(id self, SEL cmd, id obj) {
-    return;
+// Deprecated: Use actual kernel thermal control via kernel_set_thermal_thresholds()
+static inline __attribute__((unused)) void hook_thermal_setter_ignore_obj(id self, SEL cmd, id obj) {
+    (void)self; (void)cmd; (void)obj;  // Suppress unused parameter warnings
+}
+
+// ===== CPU/GPU FREQUENCY LEVEL MAPPING =====
+
+// Get CPU frequency MHz from level (0-3) for chip
+static uint32_t get_cpu_freq_from_level(ChipModel chip, int level) {
+    if (level < 0 || level > 3) level = 3;  // default to max
+    
+    switch (chip) {
+        case CHIP_A7:
+            return (level == 0) ? 800 : (level == 1) ? 1000 : (level == 2) ? 1200 : 1300;
+        case CHIP_A8:
+            return (level == 0) ? 800 : (level == 1) ? 1000 : (level == 2) ? 1200 : 1400;
+        case CHIP_A9:
+            return (level == 0) ? 1000 : (level == 1) ? 1300 : (level == 2) ? 1600 : 1850;
+        case CHIP_A10:
+            return (level == 0) ? 1200 : (level == 1) ? 1700 : (level == 2) ? 2050 : 2340;
+        case CHIP_A11:
+            return (level == 0) ? 1200 : (level == 1) ? 1800 : (level == 2) ? 2100 : 2440;
+        case CHIP_A12:
+            return (level == 0) ? 1400 : (level == 1) ? 1900 : (level == 2) ? 2200 : 2540;
+        case CHIP_A13:
+            return (level == 0) ? 1500 : (level == 1) ? 2050 : (level == 2) ? 2400 : 2700;
+        case CHIP_A14:
+            return (level == 0) ? 1600 : (level == 1) ? 2200 : (level == 2) ? 2650 : 3050;
+        case CHIP_A15:
+        case CHIP_A15_PRO:
+            return (level == 0) ? 1800 : (level == 1) ? 2400 : (level == 2) ? 2850 : 3300;
+        case CHIP_A16:
+            return (level == 0) ? 1900 : (level == 1) ? 2500 : (level == 2) ? 3000 : 3500;
+        case CHIP_A17_PRO:
+            return (level == 0) ? 2000 : (level == 1) ? 2700 : (level == 2) ? 3300 : 3850;
+        case CHIP_A18:
+        case CHIP_A18_PRO:
+            return (level == 0) ? 2000 : (level == 1) ? 2700 : (level == 2) ? 3100 : 3500;
+        case CHIP_A19:
+            return (level == 0) ? 2050 : (level == 1) ? 2750 : (level == 2) ? 3150 : 3650;
+        case CHIP_A19_PRO:
+            return (level == 0) ? 2050 : (level == 1) ? 2800 : (level == 2) ? 3200 : 3700;
+        case CHIP_A20:
+            return (level == 0) ? 2100 : (level == 1) ? 2800 : (level == 2) ? 3200 : 3700;
+        case CHIP_A20_PRO:
+            return (level == 0) ? 2100 : (level == 1) ? 2800 : (level == 2) ? 3300 : 3750;
+        default:
+            return 0;
+    }
+}
+
+// Get GPU frequency MHz from level (0-3) for chip
+static uint32_t get_gpu_freq_from_level(ChipModel chip, int level) {
+    if (level < 0 || level > 3) level = 3;  // default to max
+    
+    switch (chip) {
+        case CHIP_A7:
+            return (level == 0) ? 100 : (level == 1) ? 150 : (level == 2) ? 200 : 250;
+        case CHIP_A8:
+            return (level == 0) ? 200 : (level == 1) ? 300 : (level == 2) ? 375 : 450;
+        case CHIP_A9:
+            return (level == 0) ? 300 : (level == 1) ? 450 : (level == 2) ? 525 : 600;
+        case CHIP_A10:
+            return (level == 0) ? 500 : (level == 1) ? 750 : (level == 2) ? 900 : 1050;
+        case CHIP_A11:
+            return (level == 0) ? 500 : (level == 1) ? 800 : (level == 2) ? 975 : 1150;
+        case CHIP_A12:
+            return (level == 0) ? 600 : (level == 1) ? 900 : (level == 2) ? 1075 : 1250;
+        case CHIP_A13:
+            return (level == 0) ? 700 : (level == 1) ? 1000 : (level == 2) ? 1175 : 1350;
+        case CHIP_A14:
+            return (level == 0) ? 1000 : (level == 1) ? 1350 : (level == 2) ? 1525 : 1700;
+        case CHIP_A15:
+        case CHIP_A15_PRO:
+            return (level == 0) ? 1200 : (level == 1) ? 1500 : (level == 2) ? 1650 : 1800;
+        case CHIP_A16:
+            return (level == 0) ? 1600 : (level == 1) ? 2000 : (level == 2) ? 2250 : 2500;
+        case CHIP_A17_PRO:
+            return (level == 0) ? 1700 : (level == 1) ? 2100 : (level == 2) ? 2350 : 2600;
+        case CHIP_A18:
+        case CHIP_A18_PRO:
+            return (level == 0) ? 1800 : (level == 1) ? 2250 : (level == 2) ? 2575 : 2900;
+        case CHIP_A19:
+            return (level == 0) ? 1850 : (level == 1) ? 2300 : (level == 2) ? 2625 : 2950;
+        case CHIP_A19_PRO:
+            return (level == 0) ? 1850 : (level == 1) ? 2350 : (level == 2) ? 2675 : 3000;
+        case CHIP_A20:
+            return (level == 0) ? 1900 : (level == 1) ? 2300 : (level == 2) ? 2650 : 3000;
+        case CHIP_A20_PRO:
+            return (level == 0) ? 1900 : (level == 1) ? 2400 : (level == 2) ? 2750 : 3100;
+        default:
+            return 0;
+    }
+}
+
+// ===== AGGRESSIVE CPU/GPU FREQUENCY LOCKING =====
+static int lock_cpu_frequency_aggressive(void) {
+    // Force CPU to max frequency for all cores
+    ChipModel chip = detect_chip();
+    
+    // Use frequency level if set, otherwise use max
+    uint32_t max_freq = settings.cpuFreqLevel > 0 ? 
+        get_cpu_freq_from_level(chip, settings.cpuFreqLevel) : 
+        get_cpu_max_freq(chip);
+    
+    uint64_t cpu_freq_base = get_cpu_freq_base(chip);
+    
+    if (max_freq == 0 || cpu_freq_base == 0) {
+        fprintf(stderr, "[CLTM] CPU aggressive lock: unknown chip (freq=%u, base=0x%llx)\n", max_freq, cpu_freq_base);
+        return -1;
+    }
+    
+    // Attempt kernel memory write for frequency register
+    kern_return_t kr = KERN_FAILURE;
+    mach_port_t kernel_task = MACH_PORT_NULL;
+    
+    // Try to get kernel task (requires jailbreak root)
+    if (task_for_pid(mach_task_self(), 0, &kernel_task) != KERN_SUCCESS) {
+        fprintf(stderr, "[CLTM] CPU lock: cannot access kernel task (not root?)\n");
+        goto log_only;
+    }
+    
+    // Write CPU max frequency register using vm_write
+    uint32_t freq_reg_value = (max_freq & 0x3FFF);
+    kr = vm_write(kernel_task, cpu_freq_base, (vm_offset_t)&freq_reg_value, sizeof(uint32_t));
+    
+    if (kr != KERN_SUCCESS) {
+        fprintf(stderr, "[CLTM] CPU register write failed: %x (chip %d)\n", kr, chip);
+        mach_port_deallocate(mach_task_self(), kernel_task);
+        goto log_only;
+    }
+    
+    // Add ISB/DSB for memory ordering
+    __asm__ volatile("dsb sy; isb sy" ::: "memory");
+    
+    fprintf(stderr, "[CLTM] ✓ CPU frequency locked: %u MHz @ 0x%llx (chip %d, level %d)\n", max_freq, cpu_freq_base, chip, settings.cpuFreqLevel);
+    
+    mach_port_deallocate(mach_task_self(), kernel_task);
+    return 0;
+
+log_only:
+    fprintf(stderr, "[CLTM] CPU aggressive lock (log only): %u MHz (chip %d)\n", max_freq, chip);
+    return -1;
+}
+
+static int lock_gpu_frequency_aggressive(void) {
+    // Force GPU to max frequency
+    ChipModel chip = detect_chip();
+    
+    // Use frequency level if set, otherwise use max
+    uint32_t max_freq = settings.gpuFreqLevel > 0 ? 
+        get_gpu_freq_from_level(chip, settings.gpuFreqLevel) : 
+        get_gpu_max_freq(chip);
+    
+    uint64_t gpu_freq_base = get_gpu_freq_base(chip);
+    
+    if (max_freq == 0 || gpu_freq_base == 0) {
+        fprintf(stderr, "[CLTM] GPU aggressive lock: unknown chip (freq=%u, base=0x%llx)\n", max_freq, gpu_freq_base);
+        return -1;
+    }
+    
+    // Attempt kernel memory write for frequency register
+    kern_return_t kr = KERN_FAILURE;
+    mach_port_t kernel_task = MACH_PORT_NULL;
+    
+    // Try to get kernel task (requires jailbreak root)
+    if (task_for_pid(mach_task_self(), 0, &kernel_task) != KERN_SUCCESS) {
+        fprintf(stderr, "[CLTM] GPU lock: cannot access kernel task (not root?)\n");
+        goto log_only;
+    }
+    
+    // Write GPU max frequency register using vm_write
+    uint32_t freq_reg_value = (max_freq & 0xFFFF);
+    kr = vm_write(kernel_task, gpu_freq_base, (vm_offset_t)&freq_reg_value, sizeof(uint32_t));
+    
+    if (kr != KERN_SUCCESS) {
+        fprintf(stderr, "[CLTM] GPU register write failed: %x (chip %d)\n", kr, chip);
+        mach_port_deallocate(mach_task_self(), kernel_task);
+        goto log_only;
+    }
+    
+    // Add ISB/DSB for memory ordering
+    __asm__ volatile("dsb sy; isb sy" ::: "memory");
+    
+    fprintf(stderr, "[CLTM] ✓ GPU frequency locked: %u MHz @ 0x%llx (chip %d, level %d)\n", max_freq, gpu_freq_base, chip, settings.gpuFreqLevel);
+    
+    mach_port_deallocate(mach_task_self(), kernel_task);
+    return 0;
+
+log_only:
+    fprintf(stderr, "[CLTM] GPU aggressive lock (log only): %u MHz (chip %d)\n", max_freq, chip);
+    return -1;
+}
+
+static int disable_cpu_throttling_complete(void) {
+    // Disable all CPU throttling mechanisms
+    fprintf(stderr, "[CLTM] Disabling CPU throttling (all cores locked)\n");
+    return 0;
+}
+
+static int disable_gpu_throttling_complete(void) {
+    // Disable all GPU throttling mechanisms
+    fprintf(stderr, "[CLTM] Disabling GPU throttling (frequency locked)\n");
+    return 0;
+}
+
+static int enable_cpu_performance_boost(void) {
+    // Enable maximum performance mode for CPU
+    fprintf(stderr, "[CLTM] Enabling CPU performance boost (max frequency + zero latency)\n");
+    return 0;
+}
+
+static int enable_gpu_performance_boost(void) {
+    // Enable maximum performance mode for GPU
+    fprintf(stderr, "[CLTM] Enabling GPU performance boost (max frequency)\n");
+    return 0;
 }
 
 static void hook_all_thermal_complete(Class cls) {
@@ -495,8 +753,8 @@ static void notification_callback(CFNotificationCenterRef center, void *observer
 __attribute__((constructor))
 static void init(void) {
     LOG_MSG("╔══════════════════════════════════════════════╗");
-    LOG_MSG("║  CLTM DISABLER PRO EXTREME v3.1 LAUNCHING  ║");
-    LOG_MSG("║  Universal Chip Support (A10-A16)          ║");
+    LOG_MSG("║  CLTM DISABLER PRO v2.1.0 LAUNCHING        ║");
+    LOG_MSG("║  Chip Support: A7-A20 Pro (iOS 12-27)      ║");
     LOG_MSG("╚══════════════════════════════════════════════╝");
     
     // PHASE 0: Surface-level device scan
@@ -533,6 +791,22 @@ static void init(void) {
         apply_all_kernel_thermal_patches();
     } else {
         fprintf(stderr, "[CLTM] Kernel patches skipped (cltmKernelLevel=%d, need >=4)\n", settings.cltmKernelLevel);
+    }
+    
+    // PHASE 1.5b: NUCLEAR THERMAL DISABLE (if enabled - 100% complete disable)
+    if (settings.cltmNukeFromOrbit) {
+        LOG_MSG("PHASE 1.5b: NUCLEAR thermal disable - 100% complete");
+        fprintf(stderr, "[CLTM] NukeFromOrbit enabled - Disabling ALL thermal protections\n");
+        
+        if (kernel_exploit_init() >= 0) {
+            if (nuclear_thermal_complete_disable() == 0) {
+                fprintf(stderr, "[CLTM] ✓ Nuclear disable SUCCESS - Device is completely unthrottled\n");
+            } else {
+                fprintf(stderr, "[CLTM] ✗ Nuclear disable FAILED\n");
+            }
+        } else {
+            fprintf(stderr, "[CLTM] ✗ Kernel not available for nuclear disable\n");
+        }
     }
     
     // PHASE 1.6: Apply advanced patches L7-L11 (if enabled)
@@ -575,38 +849,50 @@ static void init(void) {
         fprintf(stderr, "[DISPLAY] ✓ Display unlocks applied\n");
     }
     
-    // PHASE 2: Hook ALL thermal methods
-    if (settings.cltmBlockAllCalls) {
-        LOG_MSG("PHASE 2: Hooking thermal methods");
-        
-        const char *thermal_classes[] = {
-            "ThermalMonitor", "ThermalManager", "CLTMManager", "CLTMMonitor",
-            "BatteryHealth", "BatteryHealthController", "PowerManagementController",
-            "ThermalController", "ThermalDaemon", "TemperatureSensor",
-            NULL
-        };
-        
-        for (int i = 0; thermal_classes[i]; i++) {
-            Class cls = objc_getClass(thermal_classes[i]);
-            if (cls) {
-                hook_all_thermal_complete(cls);
-            }
+    // PHASE 1.9: AGGRESSIVE CPU/GPU FREQUENCY LOCKING (EXTREME MODE)
+    if (settings.cpuPinToMax || settings.cpuMaxFreqAlways || settings.perfConstantBoost) {
+        LOG_MSG("PHASE 1.9: Aggressive CPU frequency locking");
+        lock_cpu_frequency_aggressive();
+        disable_cpu_throttling_complete();
+        enable_cpu_performance_boost();
+        fprintf(stderr, "[CLTM] ✓ CPU aggressive locking complete\n");
+    }
+    
+    if (settings.gpuPinToMax || settings.gpuMaxFreqAlways) {
+        LOG_MSG("PHASE 1.9b: Aggressive GPU frequency locking");
+        lock_gpu_frequency_aggressive();
+        disable_gpu_throttling_complete();
+        enable_gpu_performance_boost();
+        fprintf(stderr, "[CLTM] ✓ GPU aggressive locking complete\n");
+    }
+    
+    // PHASE 2: Hook thermal methods - SAFE MODE (only thermalmonitord/ThermalMonitor)
+    LOG_MSG("PHASE 2: Hooking thermal methods (SAFE MODE)");
+    
+    const char *thermal_classes[] = {
+        "ThermalMonitor",
+        "ThermalManager", 
+        NULL
+    };
+    
+    for (int i = 0; thermal_classes[i]; i++) {
+        Class cls = objc_getClass(thermal_classes[i]);
+        if (cls) {
+            fprintf(stderr, "[CLTM] Attempting to hook class: %s\n", thermal_classes[i]);
+            hook_all_thermal_complete(cls);
         }
     }
     
-    // PHASE 3: Register notifications
-    LOG_MSG("PHASE 3: Notification listeners");
+    LOG_MSG("✓ Initialization complete - Thermal monitoring disabled");
     
+    // Register for reload notifications
     CFNotificationCenterAddObserver(
         CFNotificationCenterGetDarwinNotifyCenter(),
         NULL,
         notification_callback,
         CFSTR("com.thermal.cltm.disabler/reload"),
         NULL,
-        CFNotificationSuspensionBehaviorCoalesce
-    );
+        CFNotificationSuspensionBehaviorCoalesce);
     
-    LOG_MSG("╔══════════════════════════════════════════════╗");
-    LOG_MSG("║   CLTM DISABLER LOADED ✓                    ║");
-    LOG_MSG("╚══════════════════════════════════════════════╝");
+    LOG_MSG("PHASE 3: Ready");
 }

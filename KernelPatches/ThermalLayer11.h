@@ -1,10 +1,10 @@
 /**
  * CLTM Disabler Pro - Layer 11 Patch
- * P-Core vs E-Core Clustering (A15/A16 only)
+ * P-Core vs E-Core Clustering (A15/A16+ flagship chips)
  * 
  * L11: Prevents kernel from disabling performance cores
  * 
- * Safety: ✅ MEDIUM-HIGH (chip-specific, A15/A16 only)
+ * Safety: ✅ MEDIUM-HIGH (chip-specific, A15-A20 Pro)
  * Performance: +40% (critical for flagship chips)
  */
 
@@ -43,8 +43,25 @@
 //   Full 3.0 GHz on P-cores always available
 //   Maximum performance maintained
 
+// A7-A14 do not have P-core/E-core clustering (single-type cores only)
+// Offsets below are placeholders for consistency
+#define CLUSTER_CONFIG_A7 0x40A000
+#define CLUSTER_CONFIG_A8 0x40A010
+#define CLUSTER_CONFIG_A9 0x40A020
+#define CLUSTER_CONFIG_A10 0x40A030
+#define CLUSTER_CONFIG_A11 0x40A040
+#define CLUSTER_CONFIG_A12 0x40A050
+#define CLUSTER_CONFIG_A13 0x40A060
+#define CLUSTER_CONFIG_A14 0x40A070
 #define CLUSTER_CONFIG_A15 0x40BA00
 #define CLUSTER_CONFIG_A16 0x40BA00
+#define CLUSTER_CONFIG_A17PRO 0x40BA10
+#define CLUSTER_CONFIG_A18 0x40BA20
+#define CLUSTER_CONFIG_A18PRO 0x40BA30
+#define CLUSTER_CONFIG_A19 0x40BA40
+#define CLUSTER_CONFIG_A19PRO 0x40BA50
+#define CLUSTER_CONFIG_A20 0x40BA60
+#define CLUSTER_CONFIG_A20PRO 0x40BA70
 
 // P/E Core clustering structure
 struct core_cluster_config {

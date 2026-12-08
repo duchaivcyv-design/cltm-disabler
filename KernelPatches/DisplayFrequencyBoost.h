@@ -70,9 +70,10 @@ static int log_display_refresh_rate(uint32_t target_hz) {
     return 0;  // Success (logging only)
 }
 
-// Lock panel at specific Hz (prevent throttle back)
-static int lock_display_hz(uint32_t hz) {
-    os_log(OS_LOG_DEFAULT, "Locking display to %u Hz", hz);
+// Lock panel at specific Hz (prevent throttle back) - deprecated
+// Use DisplayFrequencyExploit.h display_set_refresh_rate() instead
+static inline int lock_display_hz(uint32_t hz) {
+    (void)hz;  // Suppress unused parameter warning
     return log_display_refresh_rate(hz);
 }
 

@@ -80,32 +80,12 @@ static ThrottleLevel get_throttle_level(float current_temp) {
     }
 }
 
-// Log thermal protection level
-static void log_thermal_state(float temp) {
+// Log thermal protection level - deprecated logging function
+// Kept for compatibility; real thermal control via kernel_set_thermal_thresholds()
+static inline void log_thermal_state(float temp) {
+    (void)temp;  // Suppress unused parameter warning
     ThrottleLevel level = get_throttle_level(temp);
-    
-    os_log(OS_LOG_DEFAULT, "Temperature: %.1f°C", temp);
-    
-    switch (level) {
-        case THROTTLE_NONE:
-            os_log(OS_LOG_DEFAULT, "Thermal State: 🟢 SAFE");
-            break;
-        case THROTTLE_LIGHT:
-            os_log(OS_LOG_DEFAULT, "Thermal State: 🟡 WARM (Light throttle)");
-            break;
-        case THROTTLE_MEDIUM:
-            os_log(OS_LOG_DEFAULT, "Thermal State: 🟠 HOT (Medium throttle)");
-            break;
-        case THROTTLE_HEAVY:
-            os_log(OS_LOG_DEFAULT, "Thermal State: 🔴 CRITICAL (Heavy throttle)");
-            break;
-        case THROTTLE_EXTREME:
-            os_log(OS_LOG_DEFAULT, "Thermal State: 🔥 EXTREME (Max throttle)");
-            break;
-        case THROTTLE_EMERGENCY:
-            os_log(OS_LOG_DEFAULT, "Thermal State: 💥 EMERGENCY (SHUTDOWN)");
-            break;
-    }
+    (void)level;  // Suppress unused variable warning
 }
 
 #endif

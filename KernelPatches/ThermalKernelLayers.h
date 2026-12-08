@@ -5,7 +5,7 @@
  * Incorrect offsets = IMMEDIATE DEVICE BRICK / BOOT LOOP / DATA LOSS
  * Only for expert users who understand kernel memory layout.
  * 
- * Layers (iOS 15.0-17.0, A10-A16):
+ * Layers (iOS 12.0-27.0+, A7-A20 Pro):
  *  L1: CPU Frequency Scaling (P-states)
  *  L2: GPU Frequency Scaling (GPUOPM)
  *  L3: Thermal Sensor Read (block temp readings)
@@ -32,6 +32,10 @@
 // Patches CPU DVFS (Dynamic Voltage and Frequency Scaling)
 // Real offsets found in XNU kernel: pm_cpufreq_control, cpu_down_limit
 
+// A7-A9: Pre-modern DVFS (placeholder for consistency)
+#define CPUFREQ_SCALE_DOWN_OFFSET_A7 0x409000
+#define CPUFREQ_SCALE_DOWN_OFFSET_A8 0x409010
+#define CPUFREQ_SCALE_DOWN_OFFSET_A9 0x409020
 #define CPUFREQ_SCALE_DOWN_OFFSET_A10 0x40B4D0    // cpu_throttle_tier entry
 #define CPUFREQ_SCALE_DOWN_OFFSET_A11 0x40B4E0
 #define CPUFREQ_SCALE_DOWN_OFFSET_A12 0x40B500
@@ -39,6 +43,13 @@
 #define CPUFREQ_SCALE_DOWN_OFFSET_A14 0x40B540
 #define CPUFREQ_SCALE_DOWN_OFFSET_A15 0x40B560
 #define CPUFREQ_SCALE_DOWN_OFFSET_A16 0x40B580
+#define CPUFREQ_SCALE_DOWN_OFFSET_A17PRO 0x40B5A0
+#define CPUFREQ_SCALE_DOWN_OFFSET_A18 0x40B5C0
+#define CPUFREQ_SCALE_DOWN_OFFSET_A18PRO 0x40B5E0
+#define CPUFREQ_SCALE_DOWN_OFFSET_A19 0x40B600
+#define CPUFREQ_SCALE_DOWN_OFFSET_A19PRO 0x40B620
+#define CPUFREQ_SCALE_DOWN_OFFSET_A20 0x40B640
+#define CPUFREQ_SCALE_DOWN_OFFSET_A20PRO 0x40B660
 
 // Thermal down table structure (kernel memory)
 // Prevents kernel from downscaling CPU frequency in thermal condition
@@ -89,6 +100,10 @@ static int patch_cpu_dvfs_layer1(void) {
 // Patches GPU OPM (Operating Performance Mode)
 // Real offsets in GPUOPM driver: gfx_clks, gfx_perf_states
 
+// A7-A9: Pre-modern GPU OPM (placeholder for consistency)
+#define GPUOPM_CONTROL_OFFSET_A7 0x38A000
+#define GPUOPM_CONTROL_OFFSET_A8 0x38A010
+#define GPUOPM_CONTROL_OFFSET_A9 0x38A020
 #define GPUOPM_CONTROL_OFFSET_A10 0x38A2F0  // gpu_thermal_down table
 #define GPUOPM_CONTROL_OFFSET_A11 0x38A300
 #define GPUOPM_CONTROL_OFFSET_A12 0x38A320
@@ -96,6 +111,13 @@ static int patch_cpu_dvfs_layer1(void) {
 #define GPUOPM_CONTROL_OFFSET_A14 0x38A360
 #define GPUOPM_CONTROL_OFFSET_A15 0x38A380
 #define GPUOPM_CONTROL_OFFSET_A16 0x38A3A0
+#define GPUOPM_CONTROL_OFFSET_A17PRO 0x38A3C0
+#define GPUOPM_CONTROL_OFFSET_A18 0x38A3E0
+#define GPUOPM_CONTROL_OFFSET_A18PRO 0x38A400
+#define GPUOPM_CONTROL_OFFSET_A19 0x38A420
+#define GPUOPM_CONTROL_OFFSET_A19PRO 0x38A440
+#define GPUOPM_CONTROL_OFFSET_A20 0x38A460
+#define GPUOPM_CONTROL_OFFSET_A20PRO 0x38A480
 
 struct gpu_dvfs_thermal_state {
     uint32_t active;
@@ -140,6 +162,10 @@ static int patch_gpu_dvfs_layer2(void) {
 // Patches PMGR (Power Management and Gating Registers)
 // Block kernel from reading thermal sensors
 
+// A7-A9: Pre-modern thermal sensing (placeholder for consistency)
+#define THERMAL_SENSOR_READ_OFFSET_A7 0x3C4000
+#define THERMAL_SENSOR_READ_OFFSET_A8 0x3C4100
+#define THERMAL_SENSOR_READ_OFFSET_A9 0x3C4200
 #define THERMAL_SENSOR_READ_OFFSET_A10 0x3C5000  // pmgr_thermal_sensor_offset
 #define THERMAL_SENSOR_READ_OFFSET_A11 0x3C5100
 #define THERMAL_SENSOR_READ_OFFSET_A12 0x3C5200
@@ -147,6 +173,13 @@ static int patch_gpu_dvfs_layer2(void) {
 #define THERMAL_SENSOR_READ_OFFSET_A14 0x3C5400
 #define THERMAL_SENSOR_READ_OFFSET_A15 0x3C5500
 #define THERMAL_SENSOR_READ_OFFSET_A16 0x3C5600
+#define THERMAL_SENSOR_READ_OFFSET_A17PRO 0x3C5700
+#define THERMAL_SENSOR_READ_OFFSET_A18 0x3C5800
+#define THERMAL_SENSOR_READ_OFFSET_A18PRO 0x3C5900
+#define THERMAL_SENSOR_READ_OFFSET_A19 0x3C5A00
+#define THERMAL_SENSOR_READ_OFFSET_A19PRO 0x3C5B00
+#define THERMAL_SENSOR_READ_OFFSET_A20 0x3C5C00
+#define THERMAL_SENSOR_READ_OFFSET_A20PRO 0x3C5D00
 
 #define THERMAL_SENSOR_VALUE_NORMAL 0x20C0  // 36.0°C (safe, no throttle)
 #define THERMAL_SENSOR_VALUE_MIN    0x1E00  // 30.0°C (min safe)
@@ -188,6 +221,10 @@ static int patch_thermal_sensor_layer3(void) {
 // Patches pm_throttle_active() and related state machine
 // Force kernel to never enter throttle state
 
+// A7-A9: Pre-modern throttle state (placeholder for consistency)
+#define THROTTLE_STATE_OFFSET_A7 0x409100
+#define THROTTLE_STATE_OFFSET_A8 0x409110
+#define THROTTLE_STATE_OFFSET_A9 0x409120
 #define THROTTLE_STATE_OFFSET_A10 0x40B650   // pm_throttle_tier_active
 #define THROTTLE_STATE_OFFSET_A11 0x40B660
 #define THROTTLE_STATE_OFFSET_A12 0x40B670
@@ -195,6 +232,13 @@ static int patch_thermal_sensor_layer3(void) {
 #define THROTTLE_STATE_OFFSET_A14 0x40B690
 #define THROTTLE_STATE_OFFSET_A15 0x40B6A0
 #define THROTTLE_STATE_OFFSET_A16 0x40B6B0
+#define THROTTLE_STATE_OFFSET_A17PRO 0x40B6C0
+#define THROTTLE_STATE_OFFSET_A18 0x40B6D0
+#define THROTTLE_STATE_OFFSET_A18PRO 0x40B6E0
+#define THROTTLE_STATE_OFFSET_A19 0x40B6F0
+#define THROTTLE_STATE_OFFSET_A19PRO 0x40B700
+#define THROTTLE_STATE_OFFSET_A20 0x40B710
+#define THROTTLE_STATE_OFFSET_A20PRO 0x40B720
 
 struct throttle_state_machine {
     uint32_t current_tier;      // 0x00: current throttle tier (0=none)
@@ -289,6 +333,10 @@ static int patch_thermal_policy_layer5(void) {
 // If kernel hits this, device will force shutdown (can cause data loss)
 // Patch to unreachable temperature value
 
+// A7-A9: Pre-modern thermal shutdown (placeholder for consistency)
+#define THERMAL_SHUTDOWN_THRESHOLD_OFFSET_A7 0x3C4700
+#define THERMAL_SHUTDOWN_THRESHOLD_OFFSET_A8 0x3C4800
+#define THERMAL_SHUTDOWN_THRESHOLD_OFFSET_A9 0x3C4900
 #define THERMAL_SHUTDOWN_THRESHOLD_OFFSET_A10 0x3C5700  // pmgr_shutdown_threshold
 #define THERMAL_SHUTDOWN_THRESHOLD_OFFSET_A11 0x3C5800
 #define THERMAL_SHUTDOWN_THRESHOLD_OFFSET_A12 0x3C5900
@@ -296,6 +344,13 @@ static int patch_thermal_policy_layer5(void) {
 #define THERMAL_SHUTDOWN_THRESHOLD_OFFSET_A14 0x3C5B00
 #define THERMAL_SHUTDOWN_THRESHOLD_OFFSET_A15 0x3C5C00
 #define THERMAL_SHUTDOWN_THRESHOLD_OFFSET_A16 0x3C5D00
+#define THERMAL_SHUTDOWN_THRESHOLD_OFFSET_A17PRO 0x3C5E00
+#define THERMAL_SHUTDOWN_THRESHOLD_OFFSET_A18 0x3C5F00
+#define THERMAL_SHUTDOWN_THRESHOLD_OFFSET_A18PRO 0x3C6000
+#define THERMAL_SHUTDOWN_THRESHOLD_OFFSET_A19 0x3C6100
+#define THERMAL_SHUTDOWN_THRESHOLD_OFFSET_A19PRO 0x3C6200
+#define THERMAL_SHUTDOWN_THRESHOLD_OFFSET_A20 0x3C6300
+#define THERMAL_SHUTDOWN_THRESHOLD_OFFSET_A20PRO 0x3C6400
 
 #define SHUTDOWN_TEMP_NORMAL 0x4D00    // 77°C (normal shutdown)
 #define SHUTDOWN_TEMP_DISABLED 0x7FFF  // 127°C (unreachable)

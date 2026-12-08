@@ -105,10 +105,10 @@
 			<string>PSListItemsController</string>
 			<key>validTitles</key>
 			<array>
-				<string>Low (1.2 GHz)</string>
-				<string>Medium (1.8 GHz)</string>
-				<string>High (2.4 GHz)</string>
-				<string>Max (3.0 GHz)</string>
+				<string>Low</string>
+				<string>Medium</string>
+				<string>High</string>
+				<string>Max</string>
 			</array>
 			<key>validValues</key>
 			<array>
@@ -195,10 +195,10 @@
 			<string>PSListItemsController</string>
 			<key>validTitles</key>
 			<array>
-				<string>Low (500 MHz)</string>
-				<string>Medium (800 MHz)</string>
-				<string>High (1200 MHz)</string>
-				<string>Max (1600 MHz)</string>
+				<string>Low</string>
+				<string>Medium</string>
+				<string>High</string>
+				<string>Max</string>
 			</array>
 			<key>validValues</key>
 			<array>

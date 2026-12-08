@@ -1,0 +1,25 @@
+/* Chinese Simplified (Mainland & Singapore) */
+"Userspace" = "用户空间";
+"Turn off Wi-Fi and mobile data before rebooting userspace to avoid revocation." = "重启用户空间前请关闭 Wi-Fi 和移动数据以避免被撤销。";
+"Reboot userspace" = "重启用户空间";
+"Language" = "语言";
+"Follow device uses the phone's language." = "跟随设备使用手机的语言。";
+"Follow device" = "跟随设备";
+"Tiếng Việt" = "越南语";
+"English" = "English";
+"Settings" = "设置";
+"Choose a group. Dangerous settings can damage the device and ask for confirmation first." = "选择一个分组。危险设置可能会损伤设备，并要求先进行确认。";
+"Normal" = "普通";
+"Warning" = "警告";
+"Dangerous" = "危险";
+"Credits" = "致谢";
+"Author: TaoJB\nThanks: NoNo, jb, iPhone, pelona" = "作者：TaoJB\n感谢：NoNo, jb, iPhone, pelona";
+"CLTM Disabler Pro Advanced" = "CLTM Disabler Pro Advanced";
+"Reboot userspace?" = "重启用户空间？";
+"Turn off Wi-Fi and mobile data first to avoid revocation. Continue?" = "先关闭 Wi-Fi 和移动数据以避免被撤销。继续？";
+"Cancel" = "取消";
+"Continue" = "继续";
+"Dangerous settings" = "危险设置";
+"These settings can overheat the device, damage hardware, or swell the battery. Continue only if you understand the risk." = "这些设置可能导致设备过热、硬件损伤或电池膨胀。仅在您了解风险的情况下继续。";
+"Go back" = "返回";
+"I understand, continue" = "我理解，继续";
