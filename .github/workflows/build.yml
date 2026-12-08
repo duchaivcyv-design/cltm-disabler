@@ -11,12 +11,15 @@ jobs:
   build:
     runs-on: macos-latest
     strategy:
+      fail-fast: false
       matrix:
-        bootstrap: [roothide, rootless]
+        bootstrap: [rootful, rootless, roothide]
         include:
-          - bootstrap: roothide
+          - bootstrap: rootful
             arch: "arm64 arm64e"
           - bootstrap: rootless
+            arch: "arm64 arm64e"
+          - bootstrap: roothide
             arch: "arm64 arm64e"
 
     steps:
@@ -24,16 +27,12 @@ jobs:
 
       - name: Setup build environment
         run: |
-          # Install dependencies
           brew install ldid dpkg
 
-          # Try to get Xcode's iOS SDK first
           echo "Checking Xcode iOS SDKs..."
           if xcode-select --print-path &>/dev/null; then
             XCODE_PATH=$(xcode-select --print-path)
             echo "Xcode path: $XCODE_PATH"
-
-            # Try to find iOS SDK in Xcode
             XCODE_SDK=$(find "$XCODE_PATH" -path "*/SDKs/iPhoneOS*.sdk" -type d | sort -V | tail -1)
             if [ -n "$XCODE_SDK" ]; then
               echo "Found Xcode SDK: $XCODE_SDK"
@@ -42,16 +41,11 @@ jobs:
             fi
           fi
 
-          # Fallback: Download iOS SDK 17.5 from OwnGoal
-          echo "Xcode SDK not found, downloading from OwnGoal..."
-          SDK_VERSION="17.5"
+          echo "Xcode SDK not found, downloading fallback..."
           SDK_DIR="/tmp/iPhoneOS-SDK"
           mkdir -p "$SDK_DIR"
-
-          # Download with retries
           SDK_URL="https://github.com/1103945342/iOS-SDKs/releases/download/17.5/iPhoneOS17.5.sdk.tar.xz"
 
-          echo "Downloading from: $SDK_URL"
           for attempt in 1 2 3; do
             echo "Attempt $attempt..."
             if curl -f -L --max-time 300 -o /tmp/sdk.tar.xz "$SDK_URL"; then
@@ -65,106 +59,77 @@ jobs:
             fi
           done
 
-          # Extract SDK
-          echo "Extracting SDK..."
           tar -xJf /tmp/sdk.tar.xz -C "$SDK_DIR" --verbose 2>&1 | head -20
-
-          # Find SDK root
           SDKROOT=$(find "$SDK_DIR" -maxdepth 3 -name "*.sdk" -type d | head -1)
 
           if [ -z "$SDKROOT" ] || [ ! -d "$SDKROOT" ]; then
             echo "ERROR: SDK not found"
-            echo "SDK_DIR contents:"
             find "$SDK_DIR" -type d -maxdepth 3
             exit 1
           fi
 
-          echo "Found SDK at: $SDKROOT"
-
-          # Verify SDK has required headers
           if [ ! -f "$SDKROOT/usr/include/objc/runtime.h" ]; then
             echo "ERROR: SDK missing objc/runtime.h"
-            echo "SDK contents:"
             find "$SDKROOT" -name "runtime.h" 2>/dev/null | head -5
-            find "$SDKROOT/usr/include" -type d | head -20
             exit 1
           fi
 
           echo "SDKROOT=$SDKROOT" >> $GITHUB_ENV
 
-      - name: Export SDKROOT
+      - name: Verify SDK
         run: |
-          if [ -z "$SDKROOT" ]; then
-            echo "ERROR: SDKROOT not found after setup"
+          if [ -z "$SDKROOT" ] || [ ! -d "$SDKROOT" ]; then
+            echo "ERROR: SDKROOT invalid"
             exit 1
           fi
           echo "✓ SDKROOT ready: $SDKROOT"
-          echo "SDKROOT=$SDKROOT" >> $GITHUB_OUTPUT
-        id: sdk_setup
-
-      - name: Verify SDK
-        env:
-          SDKROOT_PATH: ${{ steps.sdk_setup.outputs.SDKROOT }}
-        run: |
-          if [ -z "$SDKROOT_PATH" ]; then
-            SDKROOT_PATH=$SDKROOT
-          fi
-
-          echo "SDKROOT verification: $SDKROOT_PATH"
-          if [ -d "$SDKROOT_PATH" ]; then
-            echo "✓ SDK directory exists"
-            ls -la "$SDKROOT_PATH" | head -15
-          else
-            echo "✗ SDK directory not found"
-            exit 1
-          fi
 
       - name: Create staging directory
+        env:
+          BOOTSTRAP: ${{ matrix.bootstrap }}
         run: |
+          # Chuẩn prefix theo từng bootstrap
+          case "$BOOTSTRAP" in
+            rootful)  PREFIX="" ;;
+            rootless) PREFIX="var/jb/" ;;   # rootless: /var/jb/Library/...
+            roothide) PREFIX="" ;;           # roothide remap qua dpkg wrapper
+            *) echo "Unknown bootstrap"; exit 1 ;;
+          esac
+          echo "STAGE_PREFIX=$PREFIX" >> $GITHUB_ENV
+
           mkdir -p stage/DEBIAN
-          mkdir -p "stage/Library/MobileSubstrate/DynamicLibraries"
+          mkdir -p "stage/${PREFIX}Library/MobileSubstrate/DynamicLibraries"
+          mkdir -p "stage/${PREFIX}Library/PreferenceBundles/CLTMDisablerPrefs.bundle"
+          mkdir -p "stage/${PREFIX}Library/PreferenceLoader/Preferences"
 
       - name: Compile tweak (${{ matrix.bootstrap }})
         env:
           BOOTSTRAP: ${{ matrix.bootstrap }}
         run: |
-          # Verify SDKROOT is set via env var
-          if [ -z "$SDKROOT" ]; then
-            echo "ERROR: SDKROOT not set"
-            exit 1
+          set -eu
+          if [ -z "$SDKROOT" ] || [ ! -d "$SDKROOT" ]; then
+            echo "ERROR: SDKROOT invalid"; exit 1
           fi
-
-          echo "Using SDKROOT: $SDKROOT"
-
-          # Verify SDK exists
-          if [ ! -d "$SDKROOT" ]; then
-            echo "ERROR: SDKROOT directory not found: $SDKROOT"
-            exit 1
-          fi
-
-          # Verify headers exist
           if [ ! -f "$SDKROOT/usr/include/objc/runtime.h" ]; then
-            echo "ERROR: Headers not found in SDK"
-            find "$SDKROOT" -name "runtime.h" 2>/dev/null | head -5
-            exit 1
+            echo "ERROR: Headers not found"; exit 1
           fi
 
           ARCHS="${{ matrix.arch }}"
-          STAGE_DIR="stage"
+          OUT_DIR="stage/${STAGE_PREFIX}Library/MobileSubstrate/DynamicLibraries"
           TEMP_DYLIBS=""
 
           for ARCH in $ARCHS; do
             TEMP_DYLIB="build-${ARCH}.dylib"
-            echo "Compiling for $ARCH..."
+            echo "Compiling for $ARCH (min iOS 12.0)..."
 
             clang -arch "$ARCH" \
               -isysroot "$SDKROOT" \
-              -miphoneos-version-min=15.0 \
+              -miphoneos-version-min=12.0 \
               -fPIC \
               -fvisibility=hidden \
               -O2 \
               -Wall \
-              -DLUROS_BOOTSTRAP_$(echo "${{ matrix.bootstrap }}" | tr a-z A-Z)=1 \
+              -DLUROS_BOOTSTRAP_$(echo "$BOOTSTRAP" | tr a-z A-Z)=1 \
               -DLUROS_BUILD_ID="\"gh-${{ github.run_id }}\"" \
               -DLUROS_PACKAGE_ID="\"com.thermal.cltm.disabler\"" \
               -shared \
@@ -175,66 +140,52 @@ jobs:
               -o "$TEMP_DYLIB" \
               Tweak.m
 
-            if [ $? -ne 0 ]; then
-              echo "Compilation failed for $ARCH"
-              exit 1
-            fi
-
             TEMP_DYLIBS="$TEMP_DYLIBS $TEMP_DYLIB"
           done
 
-          # If multiple archs, lipo them
           ARCH_COUNT=$(echo $ARCHS | wc -w)
           if [ "$ARCH_COUNT" -gt 1 ]; then
-            echo "Creating universal binary with lipo..."
-            lipo -create $TEMP_DYLIBS -output "$STAGE_DIR/Library/MobileSubstrate/DynamicLibraries/CLTMDisabler.dylib"
+            lipo -create $TEMP_DYLIBS -output "$OUT_DIR/CLTMDisabler.dylib"
           else
-            # Single arch - just move it
-            mv $(echo $TEMP_DYLIBS | awk '{print $1}') "$STAGE_DIR/Library/MobileSubstrate/DynamicLibraries/CLTMDisabler.dylib"
+            mv $(echo $TEMP_DYLIBS | awk '{print $1}') "$OUT_DIR/CLTMDisabler.dylib"
           fi
 
-          # Cleanup temps
           rm -f build-*.dylib
-
-          # Sign dylib
-          echo "Signing dylib..."
-          ldid -S "$STAGE_DIR/Library/MobileSubstrate/DynamicLibraries/CLTMDisabler.dylib"
-
+          strip -x "$OUT_DIR/CLTMDisabler.dylib" || true
+          ldid -S "$OUT_DIR/CLTMDisabler.dylib"
           echo "✓ Compilation successful"
 
       - name: Create control file
         env:
           BOOTSTRAP: ${{ matrix.bootstrap }}
         run: |
-          STAGE_DIR="stage"
-          ARCH_VAL="${{ matrix.arch }}"
+          case "$BOOTSTRAP" in
+            rootful)  PKG_ARCH="iphoneos-arm"    ;;
+            rootless) PKG_ARCH="iphoneos-arm64"  ;;
+            roothide) PKG_ARCH="iphoneos-arm64e" ;;
+            *) exit 1 ;;
+          esac
 
-          # Determine package architecture
-          if [ "${{ matrix.bootstrap }}" = "roothide" ]; then
-            PKG_ARCH="iphoneos-arm64e"
-          else
-            PKG_ARCH="iphoneos-arm64"
-          fi
-
-          cat > "$STAGE_DIR/DEBIAN/control" << EOF
+          cat > "stage/DEBIAN/control" << EOF
           Package: com.thermal.cltm.disabler
           Name: CLTM Disabler
           Version: 1.0.0
           Architecture: $PKG_ARCH
           Maintainer: Thermal Team <dev@thermal.local>
-          Depends: firmware (>= 15.0), firmware (<= 17.0), mobilesubstrate (>= 0.9.5000), preferenceloader
+          Depends: firmware (>= 12.0), firmware (<= 27.0.1), mobilesubstrate (>= 0.9.5000), preferenceloader
           Author: Thermal Team
           Description: Disable CLTM (Comfort Long-Term Monitoring) thermal management state
            This tweak disables CLTM state reporting in the Hardware Temperature settings.
-           Supported: iOS 15.0 - 17.0
+           Supported: iOS 12.0 - 27.0.1
+           Bootstrap: ${{ matrix.bootstrap }}
           Homepage: https://github.com/${{ github.repository }}
           EOF
 
       - name: Build and stage Preferences pane (Settings)
         run: |
           set -eu
-          PREF_BUNDLE="stage/Library/PreferenceBundles/CLTMDisablerPrefs.bundle"
-          PREF_ENTRY="stage/Library/PreferenceLoader/Preferences"
+          PREF_BUNDLE="stage/${STAGE_PREFIX}Library/PreferenceBundles/CLTMDisablerPrefs.bundle"
+          PREF_ENTRY="stage/${STAGE_PREFIX}Library/PreferenceLoader/Preferences"
           mkdir -p "$PREF_BUNDLE" "$PREF_ENTRY"
 
           if [ -f "tools/gen_prefs.py" ]; then
@@ -245,7 +196,7 @@ jobs:
           BINS=""
           for ARCH in $ARCHS; do
             OUT="pref-${ARCH}"
-            clang -arch "$ARCH" -isysroot "$SDKROOT" -miphoneos-version-min=15.0 \
+            clang -arch "$ARCH" -isysroot "$SDKROOT" -miphoneos-version-min=12.0 \
               -fPIC -O2 -Wall -Wno-deprecated-declarations -bundle \
               -framework Foundation -framework UIKit -undefined dynamic_lookup \
               Preferences/PLRootListController.m -o "$OUT"
@@ -256,6 +207,8 @@ jobs:
           else
             mv $BINS "$PREF_BUNDLE/CLTMDisablerPrefs"
           fi
+          rm -f pref-* || true
+          strip -x "$PREF_BUNDLE/CLTMDisablerPrefs" || true
           ldid -S "$PREF_BUNDLE/CLTMDisablerPrefs"
 
           cp Preferences/Resources/Info.plist "$PREF_BUNDLE/Info.plist"
@@ -268,7 +221,6 @@ jobs:
           fi
           cp Preferences/Resources/entry.plist "$PREF_ENTRY/CLTMDisabler.plist"
 
-          # Verify everything is present and well-formed before packaging
           for f in \
             "$PREF_BUNDLE/CLTMDisablerPrefs" \
             "$PREF_BUNDLE/Info.plist" \
@@ -291,34 +243,29 @@ jobs:
 
       - name: Create maintainer scripts
         run: |
-          STAGE_DIR="stage"
-
-          # postinst
-          cat > "$STAGE_DIR/DEBIAN/postinst" << 'EOF'
+          cat > "stage/DEBIAN/postinst" << 'EOF'
           #!/bin/sh
           set -e
           if [ "$1" = "configure" ]; then
-            # Try to notify SpringBoard/Battman if running
             if command -v killall >/dev/null 2>&1; then
-              # Kill Battman if it's running so it reloads CLTM state
               killall -9 Battman 2>/dev/null || true
+              killall -9 Preferences 2>/dev/null || true
             fi
           fi
           exit 0
           EOF
-          chmod 755 "$STAGE_DIR/DEBIAN/postinst"
+          chmod 755 "stage/DEBIAN/postinst"
 
-          # prerm
-          cat > "$STAGE_DIR/DEBIAN/prerm" << 'EOF'
+          cat > "stage/DEBIAN/prerm" << 'EOF'
           #!/bin/sh
           set -e
           exit 0
           EOF
-          chmod 755 "$STAGE_DIR/DEBIAN/prerm"
+          chmod 755 "stage/DEBIAN/prerm"
 
       - name: Copy filter plist
         run: |
-          cp Tweak.plist stage/Library/MobileSubstrate/DynamicLibraries/CLTMDisabler.plist
+          cp Tweak.plist "stage/${STAGE_PREFIX}Library/MobileSubstrate/DynamicLibraries/CLTMDisabler.plist"
 
       - name: Build .deb package
         run: |
@@ -358,16 +305,22 @@ jobs:
         with:
           files: release/*.deb
           body: |
-            CLTM Disabler tweak for iOS 15.0 - 17.0
+            CLTM Disabler tweak — hỗ trợ iOS 12.0 → 27.0.1
 
             **Files:**
-            - `CLTMDisabler-roothide.deb` - For roothide bootstrap
-            - `CLTMDisabler-rootless.deb` - For rootless bootstrap
+            - `CLTMDisabler-rootful.deb`  — Jailbreak rootful (checkra1n, unc0ver, Taurine, palera1n rootful, …)
+            - `CLTMDisabler-rootless.deb` — Jailbreak rootless (Dopamine, palera1n rootless, …)
+            - `CLTMDisabler-roothide.deb` — Bootstrap roothide
 
-            **Installation:**
-            1. Add to your package manager or install manually
-            2. Respring to load the tweak
-            3. CLTM state in Settings ▸ Battman ▸ Hardware Temperature should be disabled
+            **Yêu cầu:**
+            - iOS 12.0 → 27.0.1
+            - arm64 / arm64e
+            - MobileSubstrate + PreferenceLoader
+
+            **Cài đặt:**
+            1. Cài file `.deb` phù hợp với bootstrap
+            2. Respring
+            3. Vào Settings ▸ Battman ▸ Hardware Temperature → CLTM sẽ bị vô hiệu hoá
           draft: false
           prerelease: false
         env:
