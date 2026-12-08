@@ -34,8 +34,26 @@ static NSBundle *CLTMControllerBundle(id target) {
     return b;
 }
 
+static NSString *CLTMLanguagePrefix(void);
+
 static NSString *CLTMLocalized(NSString *key) {
     NSBundle *b = [NSBundle bundleForClass:[CLTMDisablerBaseController class]];
+    NSString *lang = CLTMLanguagePrefix();
+    NSString *langPath = [b pathForResource:lang ofType:@"lproj"];
+    if (!langPath) {
+        NSString *candidate = [b.bundlePath stringByAppendingPathComponent:
+                               [NSString stringWithFormat:@"%@.lproj", lang]];
+        if ([[NSFileManager defaultManager] fileExistsAtPath:candidate]) langPath = candidate;
+    }
+    if (!langPath && [lang isEqualToString:@"en"])
+        langPath = [b pathForResource:@"en_SG" ofType:@"lproj"];
+    if (langPath) {
+        NSBundle *languageBundle = [NSBundle bundleWithPath:langPath];
+        NSString *stringsPath = [languageBundle pathForResource:@"Root" ofType:@"strings"];
+        NSDictionary *strings = stringsPath ? [NSDictionary dictionaryWithContentsOfFile:stringsPath] : nil;
+        NSString *translated = [strings objectForKey:key];
+        if ([translated isKindOfClass:[NSString class]]) return translated;
+    }
     return [b localizedStringForKey:key value:key table:@"Root"];
 }
 
@@ -441,8 +459,13 @@ static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
 
     NSString *lang = CLTMLanguagePrefix();
     NSString *langPath = [bundle pathForResource:lang ofType:@"lproj"];
-    if (!langPath && [lang isEqualToString:@"en_SG"])
-        langPath = [bundle pathForResource:@"en" ofType:@"lproj"];
+    if (!langPath) {
+        NSString *candidate = [bundle.bundlePath stringByAppendingPathComponent:
+                               [NSString stringWithFormat:@"%@.lproj", lang]];
+        if ([[NSFileManager defaultManager] fileExistsAtPath:candidate]) langPath = candidate;
+    }
+    if (!langPath && [lang isEqualToString:@"en"])
+        langPath = [bundle pathForResource:@"en_SG" ofType:@"lproj"];
     if (!langPath && [lang isEqualToString:@"ms"])
         langPath = [bundle pathForResource:@"en_SG" ofType:@"lproj"];
     if (!langPath && [lang isEqualToString:@"zh-Hant"])

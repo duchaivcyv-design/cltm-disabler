@@ -60,6 +60,12 @@ echo "━━━━━━━━━━━━━━━━━━━━━━━━�
 echo "Build: $CONFIG | Bootstrap: $PREFIX_LABEL | Arch: $LUROS_ARCHITECTURE"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
+# Regenerate preference plists from the canonical source before staging.
+if [ -f "${LUROS_PROJECT_ROOT}/tools/gen_prefs.py" ]; then
+    command -v python3 >/dev/null 2>&1 || { echo "ERROR: python3 is required to generate Preferences resources"; exit 1; }
+    python3 "${LUROS_PROJECT_ROOT}/tools/gen_prefs.py"
+fi
+
 # Determine which architectures to build
 # iOS 12.0+ supports only 64-bit: arm64 (A10 Fusion+) and arm64e (A12+)
 # 32-bit (armv7/armv7s) supports only iOS 10 max
@@ -226,7 +232,7 @@ PKG_ARCH="${LUROS_ARCHITECTURE:-iphoneos-arm64}"
 cat > "$stage/DEBIAN/control" << EOF
 Package: com.thermal.cltm.disabler
 Name: CLTM Disabler Pro
-Version: 2.1.0
+Version: 2.1.1
 Architecture: ${PKG_ARCH}
 Maintainer: Thermal Team <dev@thermal.local>
 Depends: firmware (>= 12.0), firmware (<= 27.0.1), mobilesubstrate (>= 0.9.5000)
@@ -306,7 +312,7 @@ chmod 755 "$stage/DEBIAN/postrm"
 # *.deb in LUROS_PACKAGE_DIR: that may be an older build left in the folder.
 echo "Building deb package..."
 mkdir -p "${LUROS_PACKAGE_DIR:?}"
-PACKAGE_VERSION="2.1.0"
+PACKAGE_VERSION="2.1.1"
 PACKAGE_FILE="${LUROS_PACKAGE_DIR}/com.thermal.cltm.disabler_${PACKAGE_VERSION}_${PKG_ARCH}.deb"
 rm -f "$PACKAGE_FILE"
 

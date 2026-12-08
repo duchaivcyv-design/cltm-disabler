@@ -7,6 +7,9 @@
 "Follow device" = "Theo máy";
 "Tiếng Việt" = "Tiếng Việt";
 "English" = "English";
+"简体中文" = "Tiếng Trung giản thể";
+"繁體中文" = "Tiếng Trung phồn thể";
+"Bahasa Melayu" = "Bahasa Melayu";
 "Settings" = "Cài đặt";
 "Choose a group. Dangerous settings can damage the device and ask for confirmation first." = "Chọn một nhóm. Nhóm Nguy hiểm có thể làm hỏng máy và sẽ yêu cầu xác nhận trước khi mở.";
 "Normal" = "Bình thường";
