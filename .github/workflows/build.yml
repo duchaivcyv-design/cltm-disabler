@@ -240,7 +240,7 @@ jobs:
           cp Preferences/Resources/Normal.plist "$PREF_BUNDLE/Normal.plist"
           cp Preferences/Resources/Warning.plist "$PREF_BUNDLE/Warning.plist"
           cp Preferences/Resources/Danger.plist "$PREF_BUNDLE/Danger.plist"
-          for L in vi en en-SG zh-Hans zh-Hant; do
+          for L in vi en_SG zh-Hans; do
             if [ -d "Preferences/Resources/$L.lproj" ]; then
               cp -R "Preferences/Resources/$L.lproj" "$PREF_BUNDLE/$L.lproj"
             fi
