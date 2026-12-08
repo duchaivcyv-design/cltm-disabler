@@ -240,7 +240,7 @@ jobs:
           cp Preferences/Resources/Normal.plist "$PREF_BUNDLE/Normal.plist"
           cp Preferences/Resources/Warning.plist "$PREF_BUNDLE/Warning.plist"
           cp Preferences/Resources/Danger.plist "$PREF_BUNDLE/Danger.plist"
-          for L in vi en_SG zh-Hans; do
+          for L in vi en_SG zh-Hans zh-Hant ms; do
             if [ -d "Preferences/Resources/$L.lproj" ]; then
               cp -R "Preferences/Resources/$L.lproj" "$PREF_BUNDLE/$L.lproj"
             fi
@@ -297,7 +297,7 @@ jobs:
           cat > "stage/DEBIAN/control" << EOF
           Package: com.thermal.cltm.disabler
           Name: CLTM Disabler
-          Version: 2.1.0
+          Version: 2.1.1
           Architecture: $PKG_ARCH
           Maintainer: Thermal Team <dev@thermal.local>
           Depends: firmware (>= 12.0), firmware (<= 27.0.1), mobilesubstrate, preferenceloader
