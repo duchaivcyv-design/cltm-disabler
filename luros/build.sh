@@ -163,15 +163,15 @@ PREF_BINS=""
 echo "Building Preferences bundle..."
 for ARCH in $ARCHS; do
     PREF_BIN="${TMPDIR}CLTMDisablerPrefs-${ARCH}"
-    clang -arch "$ARCH" \\
-        -isysroot "$SDK_ROOT" \\
-        -miphoneos-version-min=12.0 \\
-        -fPIC -O2 -Wall -Wno-deprecated-declarations \\
-        -bundle -undefined dynamic_lookup \\
-        -framework Foundation -framework UIKit -framework IOKit \\
-        -I"${LUROS_PROJECT_ROOT:?}" \\
-        -I"${LUROS_PROJECT_ROOT:?}"/Preferences \\
-        "${LUROS_PROJECT_ROOT:?}"/Preferences/PLRootListController.m \\
+    clang -arch "$ARCH" \
+        -isysroot "$SDK_ROOT" \
+        -miphoneos-version-min=12.0 \
+        -fPIC -O2 -Wall -Wno-deprecated-declarations \
+        -bundle -undefined dynamic_lookup \
+        -framework Foundation -framework UIKit -framework IOKit \
+        -I"${LUROS_PROJECT_ROOT:?}" \
+        -I"${LUROS_PROJECT_ROOT:?}"/Preferences \
+        "${LUROS_PROJECT_ROOT:?}"/Preferences/PLRootListController.m \
         -o "$PREF_BIN"
     PREF_BINS="$PREF_BINS $PREF_BIN"
 done
