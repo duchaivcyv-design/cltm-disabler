@@ -1,0 +1,25 @@
+/* Singapore English Localization */
+"Userspace" = "Userspace";
+"Turn off Wi-Fi and mobile data before rebooting userspace to avoid revocation." = "Turn off Wi-Fi and mobile data before rebooting userspace to avoid revocation.";
+"Reboot userspace" = "Reboot Userspace";
+"Language" = "Language";
+"Follow device uses the phone's language." = "Follow device uses the phone's language.";
+"Follow device" = "Follow device";
+"Tiếng Việt" = "Tiếng Việt";
+"English" = "English";
+"Settings" = "Settings";
+"Choose a group. Dangerous settings can damage the device and ask for confirmation first." = "Choose a group. Dangerous settings can damage the device and ask for confirmation first.";
+"Normal" = "Normal";
+"Warning" = "Warning";
+"Dangerous" = "Dangerous";
+"Credits" = "Credits";
+"Author: TaoJB\nThanks: NoNo, jb, iPhone, pelona" = "Author: TaoJB\nThanks: NoNo, jb, iPhone, pelona";
+"CLTM Disabler Pro Advanced" = "CLTM Disabler Pro Advanced";
+"Reboot userspace?" = "Reboot userspace?";
+"Turn off Wi-Fi and mobile data first to avoid revocation. Continue?" = "Turn off Wi-Fi and mobile data first to avoid revocation. Continue?";
+"Cancel" = "Cancel";
+"Continue" = "Continue";
+"Dangerous settings" = "Dangerous Settings";
+"These settings can overheat the device, damage hardware, or swell the battery. Continue only if you understand the risk." = "These settings can overheat the device, damage hardware, or swell the battery. Continue only if you understand the risk.";
+"Go back" = "Go Back";
+"I understand, continue" = "I Understand, Continue";

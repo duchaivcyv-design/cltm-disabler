@@ -13,7 +13,11 @@
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>en</string>
+		<string>en_SG</string>
 		<string>vi</string>
+		<string>zh-Hans</string>
+		<string>zh-Hant</string>
+		<string>ms</string>
 	</array>
 	<key>CFBundleName</key>
 	<string>CLTM Disabler Pro</string>

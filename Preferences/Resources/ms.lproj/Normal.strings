@@ -1,0 +1,19 @@
+/* Singapore English Localization */
+"Core" = "Core";
+"Lower-risk options: state display, logging, monitoring and protection." = "Lower-risk options: state display, logging, monitoring and protection.";
+"Disable CLTM (Comfort Long-Term Monitoring) state" = "Disable CLTM (Comfort Long-Term Monitoring) State";
+"Detailed logging" = "Detailed Logging";
+"Monitor CPU temperature" = "Monitor CPU Temperature";
+"Monitor memory" = "Monitor Memory";
+"Protection" = "Protection";
+"These features help protect the device from overheating." = "These features help protect the device from overheating.";
+"Extreme fire protection (10 safety levels)" = "Extreme Fire Protection (10 Safety Levels)";
+"Triple redundant temperature monitoring" = "Triple Redundant Temperature Monitoring";
+"Aggressive fan control (100% at 60°C)" = "Aggressive Fan Control (100% at 60°C)";
+"Emergency shutdown at 95°C" = "Emergency Shutdown at 95°C";
+"CLTM emergency safety net (90°C fallback)" = "CLTM Emergency Safety Net (90°C Fallback)";
+"Media" = "Media";
+"Video codecs and frame rate limit." = "Video codecs and frame rate limit.";
+"Unlock video codecs (H.264/H.265 240 FPS)" = "Unlock Video Codecs (H.264/H.265 240 FPS)";
+"Remove FPS cap (uncapped)" = "Remove FPS Cap (Uncapped)";
+"Normal" = "Normal";

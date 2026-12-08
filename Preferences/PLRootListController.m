@@ -62,10 +62,10 @@ static NSString *CLTMLanguagePrefix(void) {
     NSInteger choice = CLTMLanguageChoice();
     switch (choice) {
         case 1: return @"vi";
-        case 2: return @"en";
+        case 2: return @"en_SG";
         case 3: return @"zh-Hans";
         case 4: return @"zh-Hant";
-        case 5: return @"en-SG";
+        case 5: return @"ms";
         case 0:
         default: break;
     }
@@ -437,10 +437,18 @@ static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
     if (!plistPath) return;
 
     NSArray *rawItems = [[NSDictionary dictionaryWithContentsOfFile:plistPath] objectForKey:@"items"];
-    if ([rawItems count] != [specs count]) return;
+    if (![rawItems isKindOfClass:[NSArray class]] || [rawItems count] == 0) return;
 
     NSString *lang = CLTMLanguagePrefix();
-    NSBundle *langBundle = [NSBundle bundleWithPath:[bundle pathForResource:lang ofType:@"lproj"]];
+    NSString *langPath = [bundle pathForResource:lang ofType:@"lproj"];
+    if (!langPath && [lang isEqualToString:@"en_SG"])
+        langPath = [bundle pathForResource:@"en" ofType:@"lproj"];
+    if (!langPath && [lang isEqualToString:@"ms"])
+        langPath = [bundle pathForResource:@"en_SG" ofType:@"lproj"];
+    if (!langPath && [lang isEqualToString:@"zh-Hant"])
+        langPath = [bundle pathForResource:@"zh-Hans" ofType:@"lproj"];
+    if (!langPath) return;
+    NSBundle *langBundle = [NSBundle bundleWithPath:langPath];
     if (!langBundle) return;
 
     NSDictionary *strings = [NSDictionary dictionaryWithContentsOfFile:
@@ -449,7 +457,8 @@ static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
                              [langBundle pathForResource:@"Root" ofType:@"strings"]];
     if (!strings) return;
 
-    for (NSUInteger i = 0; i < [specs count]; i++) {
+    NSUInteger itemCount = MIN([specs count], [rawItems count]);
+    for (NSUInteger i = 0; i < itemCount; i++) {
         PSSpecifier *spec = (PSSpecifier *)[specs objectAtIndex:i];
         NSDictionary *item = [rawItems objectAtIndex:i];
 

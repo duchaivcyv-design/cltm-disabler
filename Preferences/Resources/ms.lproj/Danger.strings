@@ -1,0 +1,23 @@
+/* Singapore English Localization */
+"Daemons" = "Daemons";
+"Stopping these services removes thermal management." = "Stopping these services removes thermal management.";
+"Kill thermalmonitord" = "Kill thermalmonitord";
+"Kill ThermalMonitor" = "Kill ThermalMonitor";
+"Kill power management" = "Kill Power Management";
+"Stop daemons from restarting" = "Stop Daemons from Restarting";
+"Throttling" = "Throttling";
+"Turns off the system's built-in throttling." = "Turns off the system's built-in throttling.";
+"Disable power throttling" = "Disable Power Throttling";
+"Disable thermal throttling" = "Disable Thermal Throttling";
+"Extreme" = "Extreme";
+"Pins clock speeds and ignores temperature limits." = "Pins clock speeds and ignores temperature limits.";
+"Nuke CLTM" = "Nuke CLTM";
+"Pin CPU to max (constant)" = "Pin CPU to Max (Constant)";
+"Pin GPU to max (constant)" = "Pin GPU to Max (Constant)";
+"Kernel direct control" = "Kernel Direct Control";
+"Thermal system nuke" = "Thermal System Nuke";
+"Ignore all temperature limits" = "Ignore All Temperature Limits";
+"Kernel thermal layer" = "Kernel Thermal Layer";
+"L0 off · L1–L4 core thermal (safe) · L5 policy (moderate) · L6 shutdown (dangerous)" = "L0 off · L1–L4 core thermal (safe) · L5 policy (moderate) · L6 shutdown (dangerous)";
+"Kernel thermal layer (0–8)" = "Kernel Thermal Layer (0–8)";
+"Dangerous" = "Dangerous";
