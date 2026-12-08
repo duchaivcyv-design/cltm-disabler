@@ -1,4 +1,4 @@
-name: Build CLTM Disabler
+name: Build deb
 
 on:
   push:
