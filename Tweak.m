@@ -566,11 +566,10 @@ static void hook_all_thermal_complete(Class cls) {
     fprintf(stderr, "[CLTM] total methods hooked in %s: %d\n", class_getName(cls), hooked);
 }
 
-// ===== APPLY SETTINGS AT RUNTIME — ÉP KERNEL =====
 static void apply_settings_runtime(void) {
     LOG_MSG("Applying settings at runtime (kernel force)");
 
-    BOOL needKernel =
+    int needKernel =
         settings.cpuPinToMax || settings.cpuMaxFreqAlways || settings.perfConstantBoost ||
         settings.gpuPinToMax || settings.gpuMaxFreqAlways ||
         settings.kernelDisableAllThrottling || settings.thermalCompletelyDisable ||
@@ -610,6 +609,12 @@ static void apply_settings_runtime(void) {
     LOG_MSG("Runtime settings applied (all via kernel)");
 }
 
-// ===== NOTIFICATION CALLBACK =====
+// ===== NOTIFICATION CALLBACK (full) =====
 static void notification_callback(CFNotificationCenterRef center, void *observer,
-                                 CFStringRef name
+                                  CFStringRef name, const void *object,
+                                  CFDictionaryRef userInfo) {
+    (void)center; (void)observer; (void)name; (void)object; (void)userInfo;
+    LOG_MSG("=== Reload notification received ===");
+    load_settings_extreme();
+    apply_settings_runtime();
+}
