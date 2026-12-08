@@ -4,10 +4,10 @@ CLTMDisablerPrefs_INSTALL_PATH = /Library/PreferenceBundles
 CLTMDisablerPrefs_CLASS_FILES_DIR = .
 CLTMDisablerPrefs_CLASS_FILES = PLRootListController.m
 
-# Framework cần cho PLRootListController.m (UIAlertController, IORegistry đọc DVFS)
+# Framework cho PLRootListController.m (UIAlertController, IORegistry đọc DVFS)
 CLTMDisablerPrefs_FRAMEWORKS = Foundation UIKit IOKit
 
-# Entitlements để Settings được phép đọc IORegistry (PMGR voltage-states)
+# Entitlements (file nằm cùng cấp Makefile này → path tương đối đúng)
 CLTMDisablerPrefs_CODESIGN_FLAGS = -Sentitlements.plist
 
 CLTMDisablerPrefs_RESOURCE_FOLDERS = Resources
@@ -19,6 +19,7 @@ CLTMDisablerPrefs_RESOURCES = \
 	Resources/en.lproj \
 	Resources/vi.lproj \
 	Resources/en-SG.lproj \
-	Resources/zh-CH.lproj
+	Resources/zh-Hans.lproj \
+	Resources/zh-Hant.lproj
 
 include $(THEOS)/makefiles/bundle.mk
