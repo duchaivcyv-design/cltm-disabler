@@ -1,6 +1,8 @@
 #import "PLRootListController.h"
+#import <UIKit/UIKit.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
+#import <Foundation/Foundation.h>
 #import <spawn.h>
 #import <unistd.h>
 #import <dispatch/dispatch.h>
@@ -86,7 +88,7 @@ static NSString *CLTMLevelWord(int idx, NSString *lang) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// CHIP NAME (chỉ để debug / hiển thị, không dùng để lookup bảng)
+// CHIP NAME
 // ─────────────────────────────────────────────────────────────
 static NSString *CLTMDeviceModel(void) {
     char model[256] = {0};
@@ -140,7 +142,8 @@ static io_registry_entry_t CLTMGetPMGREntry(void) {
     io_iterator_t iter = 0;
     CFMutableDictionaryRef match = IOServiceMatching("AppleARMIODevice");
     if (!match) return MACH_PORT_NULL;
-    if (IOServiceGetMatchingServices(kIOMainPortDefault, match, &iter) != KERN_SUCCESS)
+    // iOS 15+ dùng kIOMainPortDefault; trên iOS 12-14 fallback về 0 (MACH_PORT_NULL)
+    if (IOServiceGetMatchingServices(0, match, &iter) != KERN_SUCCESS)
         return MACH_PORT_NULL;
 
     io_registry_entry_t found = MACH_PORT_NULL;
@@ -165,7 +168,6 @@ static NSArray<NSNumber *> *CLTMReadPMGRKey(io_registry_entry_t pmgr, int idx) {
     return f.count > 1 ? f : nil;
 }
 
-// Đọc tất cả cluster freq có sẵn. Trả về mảng các mảng (mỗi mảng = 1 cluster).
 static NSArray<NSArray<NSNumber *> *> *CLTMReadAllClusters(io_registry_entry_t pmgr) {
     NSMutableArray *all = [NSMutableArray array];
     for (int i = 0; i <= 15; i++) {
@@ -175,7 +177,6 @@ static NSArray<NSArray<NSNumber *> *> *CLTMReadAllClusters(io_registry_entry_t p
     return all;
 }
 
-// Fallback đọc từ cache file (nếu tweak chính đã ghi)
 static NSArray<NSNumber *> *CLTMReadCacheFile(NSString *name) {
     NSArray *dirs = @[
         @"/var/mobile/Library/Preferences",
@@ -198,7 +199,6 @@ static NSArray<NSNumber *> *CLTMReadCacheFile(NSString *name) {
     return nil;
 }
 
-// Đọc CPU freq: ưu tiên cluster có max freq cao nhất (P-core)
 static NSArray<NSNumber *> *CLTMGetCPUFrequencies(void) {
     io_registry_entry_t pmgr = CLTMGetPMGREntry();
     if (pmgr != MACH_PORT_NULL) {
@@ -207,12 +207,10 @@ static NSArray<NSNumber *> *CLTMGetCPUFrequencies(void) {
 
         NSArray *best = nil;
         uint64_t bestMax = 0;
-        // GPU thường là cluster cuối (states9). Bỏ qua cluster cuối nếu có nhiều cluster.
         NSUInteger limit = clusters.count > 1 ? clusters.count - 1 : clusters.count;
         for (NSUInteger i = 0; i < limit; i++) {
             NSArray *f = clusters[i];
             uint64_t m = f.lastObject.unsignedLongLongValue;
-            // CPU cluster hợp lệ thường 300 MHz – 5 GHz
             if (m >= 300000000ULL && m <= 5500000000ULL && m > bestMax) {
                 bestMax = m;
                 best = f;
@@ -221,24 +219,20 @@ static NSArray<NSNumber *> *CLTMGetCPUFrequencies(void) {
         if (best) return best;
     }
 
-    // Fallback: cache file
     NSArray *cached = CLTMReadCacheFile(@"cpu");
     if (cached) return cached;
 
     return nil;
 }
 
-// GPU: ưu tiên cluster có max thấp hơn CPU một chút, thường là cluster cuối
 static NSArray<NSNumber *> *CLTMGetGPUFrequencies(void) {
     io_registry_entry_t pmgr = CLTMGetPMGREntry();
     if (pmgr != MACH_PORT_NULL) {
-        // Thử key 9 trực tiếp (đa số chip)
         NSArray *g = CLTMReadPMGRKey(pmgr, 9);
         if (g && g.lastObject.unsignedLongLongValue >= 200000000ULL) {
             IOObjectRelease(pmgr);
             return g;
         }
-        // Thử key 8, 5
         for (int k = 8; k >= 5; k--) {
             NSArray *f = CLTMReadPMGRKey(pmgr, k);
             if (f && f.lastObject.unsignedLongLongValue >= 200000000ULL &&
@@ -256,9 +250,6 @@ static NSArray<NSNumber *> *CLTMGetGPUFrequencies(void) {
     return nil;
 }
 
-// ─────────────────────────────────────────────────────────────
-// TẠO TITLE từ mảng MHz thật
-// ─────────────────────────────────────────────────────────────
 static NSArray<NSString *> *CLTMTitlesFromFreqs(NSArray<NSNumber *> *freqs,
                                                 NSString *lang) {
     if (!freqs || freqs.count == 0) {
@@ -300,9 +291,6 @@ static NSArray *get_gpu_freq_titles(void) {
     return CLTMTitlesFromFreqs(f, CLTMLanguagePrefix());
 }
 
-// ─────────────────────────────────────────────────────────────
-// Cell type helper
-// ─────────────────────────────────────────────────────────────
 static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
     if ([cellStr isEqualToString:@"PSGroupCell"])  return 0;
     if ([cellStr isEqualToString:@"PSSwitchCell"]) return 6;
@@ -407,7 +395,6 @@ static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
     return loaded;
 }
 
-// Quét lại mỗi lần vào — đảm bảo MHz đúng với máy hiện tại
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
 
@@ -428,8 +415,7 @@ static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
 }
 
 - (void)cltm_updateFrequencyLabels:(NSArray *)specs {
-    for (id spec in specs) {
-        if (![spec respondsToSelector:@selector(propertyForKey:)]) continue;
+    for (PSSpecifier *spec in specs) {
         NSString *key = [spec propertyForKey:@"key"];
         if (!key) continue;
         if ([key isEqualToString:@"CPUFrequency"]) {
@@ -462,7 +448,7 @@ static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
     if (!strings) return;
 
     for (NSUInteger i = 0; i < [specs count]; i++) {
-        id spec = [specs objectAtIndex:i];
+        PSSpecifier *spec = (PSSpecifier *)[specs objectAtIndex:i];
         NSDictionary *item = [rawItems objectAtIndex:i];
 
         NSString *key = [item objectForKey:@"key"];
@@ -470,20 +456,20 @@ static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
                       [key isEqualToString:@"GPUFrequency"];
 
         NSString *label = [item objectForKey:@"label"];
-        if (label && [spec respondsToSelector:@selector(setName:)]) {
+        if (label) {
             NSString *t = [strings objectForKey:label];
             [spec setName:(t ?: label)];
         }
 
         NSString *footer = [item objectForKey:@"footerText"];
-        if (footer && [spec respondsToSelector:@selector(setProperty:forKey:)]) {
+        if (footer) {
             NSString *t = [strings objectForKey:footer];
             [spec setProperty:(t ?: footer) forKey:@"footerText"];
         }
 
         if (!isFreq) {
             NSArray *titles = [item objectForKey:@"validTitles"];
-            if (titles && [spec respondsToSelector:@selector(setProperty:forKey:)]) {
+            if (titles) {
                 NSMutableArray *loc = [NSMutableArray arrayWithCapacity:[titles count]];
                 for (NSString *t in titles) {
                     NSString *tr = [strings objectForKey:t];
