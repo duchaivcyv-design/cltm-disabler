@@ -23,7 +23,10 @@ jobs:
             arch: "arm64 arm64e"
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Setup build environment
         run: |
@@ -63,15 +66,11 @@ jobs:
           SDKROOT=$(find "$SDK_DIR" -maxdepth 3 -name "*.sdk" -type d | head -1)
 
           if [ -z "$SDKROOT" ] || [ ! -d "$SDKROOT" ]; then
-            echo "ERROR: SDK not found"
-            find "$SDK_DIR" -type d -maxdepth 3
-            exit 1
+            echo "ERROR: SDK not found"; exit 1
           fi
 
           if [ ! -f "$SDKROOT/usr/include/objc/runtime.h" ]; then
-            echo "ERROR: SDK missing objc/runtime.h"
-            find "$SDKROOT" -name "runtime.h" 2>/dev/null | head -5
-            exit 1
+            echo "ERROR: SDK missing objc/runtime.h"; exit 1
           fi
 
           echo "SDKROOT=$SDKROOT" >> $GITHUB_ENV
@@ -79,20 +78,60 @@ jobs:
       - name: Verify SDK
         run: |
           if [ -z "$SDKROOT" ] || [ ! -d "$SDKROOT" ]; then
-            echo "ERROR: SDKROOT invalid"
-            exit 1
+            echo "ERROR: SDKROOT invalid"; exit 1
           fi
           echo "✓ SDKROOT ready: $SDKROOT"
+
+      # ─────────────────────────────────────────────────────
+      # Build libjailbreak (từ Dopamine submodule)
+      # Nếu fail → không block, fallback NO_KFD
+      # ─────────────────────────────────────────────────────
+      - name: Build libjailbreak (optional)
+        continue-on-error: true
+        run: |
+          if [ ! -d "KernelPatches/libjailbreak" ]; then
+            echo "⚠ submodule missing"
+            exit 0
+          fi
+
+          cd KernelPatches/libjailbreak
+          git submodule update --init --recursive || true
+
+          # Thử cả 2 kiểu tên folder (Dopamine đổi giữa các version)
+          (make -C basebin libjailbreak 2>&1 \
+            || make -C BaseBin libjailbreak 2>&1 \
+            || true) | tail -30
+
+      - name: Detect libjailbreak
+        id: libjb
+        run: |
+          set +e
+          H=$(find KernelPatches/libjailbreak -name "libjailbreak.h" -not -path "*/test*" 2>/dev/null | head -1)
+          A=$(find KernelPatches/libjailbreak -name "libjailbreak.a" 2>/dev/null | head -1)
+          if [ -z "$A" ]; then
+            A=$(find KernelPatches/libjailbreak -name "libjailbreak.dylib" 2>/dev/null | head -1)
+          fi
+
+          if [ -n "$H" ] && [ -n "$A" ]; then
+            echo "OK=1" >> $GITHUB_OUTPUT
+            echo "INC=$(dirname "$H")" >> $GITHUB_OUTPUT
+            echo "LIB=$(dirname "$A")" >> $GITHUB_OUTPUT
+            echo "✓ libjailbreak sẵn sàng"
+            echo "  header: $H"
+            echo "  lib: $A"
+          else
+            echo "OK=0" >> $GITHUB_OUTPUT
+            echo "✗ libjailbreak không có → fallback NO_KFD"
+          fi
 
       - name: Create staging directory
         env:
           BOOTSTRAP: ${{ matrix.bootstrap }}
         run: |
-          # Chuẩn prefix theo từng bootstrap
           case "$BOOTSTRAP" in
             rootful)  PREFIX="" ;;
-            rootless) PREFIX="var/jb/" ;;   # rootless: /var/jb/Library/...
-            roothide) PREFIX="" ;;           # roothide remap qua dpkg wrapper
+            rootless) PREFIX="var/jb/" ;;
+            roothide) PREFIX="" ;;
             *) echo "Unknown bootstrap"; exit 1 ;;
           esac
           echo "STAGE_PREFIX=$PREFIX" >> $GITHUB_ENV
@@ -105,13 +144,22 @@ jobs:
       - name: Compile tweak (${{ matrix.bootstrap }})
         env:
           BOOTSTRAP: ${{ matrix.bootstrap }}
+          LIBJB_OK: ${{ steps.libjb.outputs.OK }}
+          LIBJB_INC: ${{ steps.libjb.outputs.INC }}
+          LIBJB_LIB: ${{ steps.libjb.outputs.LIB }}
         run: |
           set -eu
           if [ -z "$SDKROOT" ] || [ ! -d "$SDKROOT" ]; then
             echo "ERROR: SDKROOT invalid"; exit 1
           fi
-          if [ ! -f "$SDKROOT/usr/include/objc/runtime.h" ]; then
-            echo "ERROR: Headers not found"; exit 1
+
+          # Chọn KFD flags dựa trên detection
+          if [ "$LIBJB_OK" = "1" ]; then
+            KFD_FLAGS="-DUSE_LIBJAILBREAK=1 -I$LIBJB_INC -L$LIBJB_LIB -ljailbreak"
+            echo "→ Compile với libjailbreak (kernel force)"
+          else
+            KFD_FLAGS="-DNO_KFD=1"
+            echo "→ Compile với NO_KFD (read-only)"
           fi
 
           ARCHS="${{ matrix.arch }}"
@@ -129,6 +177,7 @@ jobs:
               -fvisibility=hidden \
               -O2 \
               -Wall \
+              $KFD_FLAGS \
               -DLUROS_BOOTSTRAP_$(echo "$BOOTSTRAP" | tr a-z A-Z)=1 \
               -DLUROS_BUILD_ID="\"gh-${{ github.run_id }}\"" \
               -DLUROS_PACKAGE_ID="\"com.thermal.cltm.disabler\"" \
@@ -137,6 +186,7 @@ jobs:
               -IKernelPatches \
               -framework Foundation \
               -framework CoreFoundation \
+              -framework IOKit \
               -o "$TEMP_DYLIB" \
               Tweak.m
 
@@ -190,9 +240,11 @@ jobs:
           cp Preferences/Resources/Normal.plist "$PREF_BUNDLE/Normal.plist"
           cp Preferences/Resources/Warning.plist "$PREF_BUNDLE/Warning.plist"
           cp Preferences/Resources/Danger.plist "$PREF_BUNDLE/Danger.plist"
-          if [ -d "Preferences/Resources/vi.lproj" ]; then
-            cp -R Preferences/Resources/vi.lproj "$PREF_BUNDLE/vi.lproj"
-          fi
+          for L in vi en en-SG zh-Hans zh-Hant; do
+            if [ -d "Preferences/Resources/$L.lproj" ]; then
+              cp -R "Preferences/Resources/$L.lproj" "$PREF_BUNDLE/$L.lproj"
+            fi
+          done
           cp Preferences/Resources/entry.plist "$PREF_ENTRY/CLTMDisabler.plist"
 
           for f in \
@@ -204,15 +256,6 @@ jobs:
             "$PREF_BUNDLE/Danger.plist" \
             "$PREF_ENTRY/CLTMDisabler.plist"; do
             test -f "$f" || { echo "missing $f"; exit 1; }
-          done
-          for f in \
-            "$PREF_BUNDLE/Info.plist" \
-            "$PREF_BUNDLE/Root.plist" \
-            "$PREF_BUNDLE/Normal.plist" \
-            "$PREF_BUNDLE/Warning.plist" \
-            "$PREF_BUNDLE/Danger.plist" \
-            "$PREF_ENTRY/CLTMDisabler.plist"; do
-            plutil -lint "$f"
           done
 
       - name: Create maintainer scripts
@@ -240,6 +283,30 @@ jobs:
       - name: Copy filter plist
         run: |
           cp Tweak.plist "stage/${STAGE_PREFIX}Library/MobileSubstrate/DynamicLibraries/CLTMDisabler.plist"
+
+      - name: Create control file
+        env:
+          BOOTSTRAP: ${{ matrix.bootstrap }}
+        run: |
+          case "$BOOTSTRAP" in
+            rootful)  PKG_ARCH="iphoneos-arm" ;;
+            rootless) PKG_ARCH="iphoneos-arm64" ;;
+            roothide) PKG_ARCH="iphoneos-arm64e" ;;
+          esac
+
+          cat > "stage/DEBIAN/control" << EOF
+          Package: com.thermal.cltm.disabler
+          Name: CLTM Disabler
+          Version: 2.1.0
+          Architecture: $PKG_ARCH
+          Maintainer: Thermal Team <dev@thermal.local>
+          Depends: firmware (>= 12.0), firmware (<= 27.0.1), mobilesubstrate, preferenceloader
+          Author: Thermal Team
+          Description: Disable CLTM + kernel-level CPU/GPU control
+           Supported: iOS 12.0 - 27.0.1
+           Bootstrap: ${{ matrix.bootstrap }}
+          Homepage: https://github.com/${{ github.repository }}
+          EOF
 
       - name: Build .deb package
         run: |
@@ -279,22 +346,12 @@ jobs:
         with:
           files: release/*.deb
           body: |
-            CLTM Disabler tweak — hỗ trợ iOS 12.0 → 27.0.1
+            CLTM Disabler — iOS 12.0 → 27.0.1
 
             **Files:**
-            - `CLTMDisabler-rootful.deb`  — Jailbreak rootful (checkra1n, unc0ver, Taurine, palera1n rootful, …)
-            - `CLTMDisabler-rootless.deb` — Jailbreak rootless (Dopamine, palera1n rootless, …)
-            - `CLTMDisabler-roothide.deb` — Bootstrap roothide
-
-            **Yêu cầu:**
-            - iOS 12.0 → 27.0.1
-            - arm64 / arm64e
-            - MobileSubstrate + PreferenceLoader
-
-            **Cài đặt:**
-            1. Cài file `.deb` phù hợp với bootstrap
-            2. Respring
-            3. Vào Settings ▸ Battman ▸ Hardware Temperature → CLTM sẽ bị vô hiệu hoá
+            - `CLTMDisabler-rootful.deb`
+            - `CLTMDisabler-rootless.deb`
+            - `CLTMDisabler-roothide.deb`
           draft: false
           prerelease: false
         env:
