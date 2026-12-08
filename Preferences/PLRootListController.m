@@ -5,6 +5,8 @@
 #import <unistd.h>
 #import <dispatch/dispatch.h>
 #import <sys/sysctl.h>
+#import <string.h>
+#import <IOKit/IOKitLib.h>
 
 extern char **environ;
 
@@ -26,9 +28,7 @@ static char kCLTMDangerWarnedKey;
 
 static NSBundle *CLTMControllerBundle(id target) {
     NSBundle *b = [NSBundle bundleForClass:[target class]];
-    if (!b) {
-        b = [NSBundle bundleForClass:[CLTMDisablerBaseController class]];
-    }
+    if (!b) b = [NSBundle bundleForClass:[CLTMDisablerBaseController class]];
     return b;
 }
 
@@ -37,130 +37,9 @@ static NSString *CLTMLocalized(NSString *key) {
     return [b localizedStringForKey:key value:key table:@"Root"];
 }
 
-// Detect chip model for frequency labels
-static NSString* get_chip_name(void) {
-    char model[256] = {0};
-    size_t len = sizeof(model);
-    sysctlbyname("hw.machine", model, &len, NULL, 0);
-    NSString *machineModel = [NSString stringWithUTF8String:model];
-    
-    // Map to chip name (A7+ only; A5/A5X/A6 not supported)
-    if ([machineModel hasPrefix:@"iPhone6"]) return @"A8/A8X";
-    if ([machineModel hasPrefix:@"iPhone7"]) return @"A9/A9X";
-    if ([machineModel hasPrefix:@"iPhone8"]) return @"A11";
-    if ([machineModel hasPrefix:@"iPhone9"]) return @"A11";
-    if ([machineModel hasPrefix:@"iPhone10,1"] || [machineModel hasPrefix:@"iPhone10,2"]) return @"A11";
-    if ([machineModel hasPrefix:@"iPhone10"]) return @"A11";
-    if ([machineModel hasPrefix:@"iPhone11,2"]) return @"A12";
-    if ([machineModel hasPrefix:@"iPhone11,4"]) return @"A12";
-    if ([machineModel hasPrefix:@"iPhone11,6"]) return @"A12";
-    if ([machineModel hasPrefix:@"iPhone11,8"]) return @"A13";
-    if ([machineModel hasPrefix:@"iPhone12,1"]) return @"A14";
-    if ([machineModel hasPrefix:@"iPhone12,3"]) return @"A14";
-    if ([machineModel hasPrefix:@"iPhone12,5"]) return @"A14";
-    if ([machineModel hasPrefix:@"iPhone13,1"]) return @"A15";
-    if ([machineModel hasPrefix:@"iPhone13,2"]) return @"A15";
-    if ([machineModel hasPrefix:@"iPhone13,3"]) return @"A15 Pro";
-    if ([machineModel hasPrefix:@"iPhone13,4"]) return @"A15 Pro";
-    if ([machineModel hasPrefix:@"iPhone14,2"]) return @"A15 Pro";
-    if ([machineModel hasPrefix:@"iPhone14,3"]) return @"A15 Pro";
-    if ([machineModel hasPrefix:@"iPhone14,4"]) return @"A15";
-    if ([machineModel hasPrefix:@"iPhone14,5"]) return @"A15";
-    if ([machineModel hasPrefix:@"iPhone14,7"]) return @"A16";
-    if ([machineModel hasPrefix:@"iPhone14,8"]) return @"A16";
-    if ([machineModel hasPrefix:@"iPhone15,1"]) return @"A17 Pro";
-    if ([machineModel hasPrefix:@"iPhone15,2"]) return @"A17 Pro";
-    if ([machineModel hasPrefix:@"iPhone15,3"]) return @"A17 Pro";
-    if ([machineModel hasPrefix:@"iPhone15,4"]) return @"A17 Pro";
-    if ([machineModel hasPrefix:@"iPhone16,1"]) return @"A18";
-    if ([machineModel hasPrefix:@"iPhone16,2"]) return @"A18";
-    if ([machineModel hasPrefix:@"iPhone16,3"]) return @"A18 Pro";
-    if ([machineModel hasPrefix:@"iPhone16,4"]) return @"A18 Pro";
-    if ([machineModel hasPrefix:@"iPhone17,1"]) return @"A19";
-    if ([machineModel hasPrefix:@"iPhone17,2"]) return @"A19";
-    if ([machineModel hasPrefix:@"iPhone17,3"]) return @"A19 Pro";
-    if ([machineModel hasPrefix:@"iPhone17,4"]) return @"A19 Pro";
-    if ([machineModel hasPrefix:@"iPhone18,1"]) return @"A20";
-    if ([machineModel hasPrefix:@"iPhone18,2"]) return @"A20";
-    if ([machineModel hasPrefix:@"iPhone18,3"]) return @"A20 Pro";
-    if ([machineModel hasPrefix:@"iPhone18,4"]) return @"A20 Pro";
-    return @"Unknown";
-}
-
-// Get CPU frequency labels for current chip
-static NSArray* get_cpu_freq_titles(void) {
-    NSString *chip = get_chip_name();
-    
-    if ([chip hasPrefix:@"A8"]) {
-        return @[@"Low (800 MHz)", @"Medium (1000 MHz)", @"High (1200 MHz)", @"Max (1400 MHz)"];
-    } else if ([chip hasPrefix:@"A9"]) {
-        return @[@"Low (1000 MHz)", @"Medium (1300 MHz)", @"High (1600 MHz)", @"Max (1850 MHz)"];
-    } else if ([chip hasPrefix:@"A11"]) {
-        return @[@"Low (1200 MHz)", @"Medium (1800 MHz)", @"High (2100 MHz)", @"Max (2440 MHz)"];
-    } else if ([chip isEqualToString:@"A12"]) {
-        return @[@"Low (1400 MHz)", @"Medium (1900 MHz)", @"High (2200 MHz)", @"Max (2540 MHz)"];
-    } else if ([chip isEqualToString:@"A13"]) {
-        return @[@"Low (1500 MHz)", @"Medium (2050 MHz)", @"High (2400 MHz)", @"Max (2700 MHz)"];
-    } else if ([chip isEqualToString:@"A14"]) {
-        return @[@"Low (1600 MHz)", @"Medium (2200 MHz)", @"High (2650 MHz)", @"Max (3050 MHz)"];
-    } else if ([chip hasPrefix:@"A15"]) {
-        return @[@"Low (1800 MHz)", @"Medium (2400 MHz)", @"High (2850 MHz)", @"Max (3300 MHz)"];
-    } else if ([chip isEqualToString:@"A16"]) {
-        return @[@"Low (1900 MHz)", @"Medium (2500 MHz)", @"High (3000 MHz)", @"Max (3500 MHz)"];
-    } else if ([chip hasPrefix:@"A17"]) {
-        return @[@"Low (2000 MHz)", @"Medium (2700 MHz)", @"High (3300 MHz)", @"Max (3850 MHz)"];
-    } else if ([chip hasPrefix:@"A18"]) {
-        return @[@"Low (2000 MHz)", @"Medium (2700 MHz)", @"High (3100 MHz)", @"Max (3500 MHz)"];
-    } else if ([chip isEqualToString:@"A19"]) {
-        return @[@"Low (2050 MHz)", @"Medium (2750 MHz)", @"High (3150 MHz)", @"Max (3650 MHz)"];
-    } else if ([chip hasPrefix:@"A19 Pro"]) {
-        return @[@"Low (2050 MHz)", @"Medium (2800 MHz)", @"High (3200 MHz)", @"Max (3700 MHz)"];
-    } else if ([chip isEqualToString:@"A20"]) {
-        return @[@"Low (2100 MHz)", @"Medium (2800 MHz)", @"High (3200 MHz)", @"Max (3700 MHz)"];
-    } else if ([chip hasPrefix:@"A20 Pro"]) {
-        return @[@"Low (2100 MHz)", @"Medium (2800 MHz)", @"High (3300 MHz)", @"Max (3750 MHz)"];
-    }
-    
-    return @[@"Low", @"Medium", @"High", @"Max"];
-}
-
-// Get GPU frequency labels for current chip
-static NSArray* get_gpu_freq_titles(void) {
-    NSString *chip = get_chip_name();
-    
-    if ([chip hasPrefix:@"A8"]) {
-        return @[@"Low (200 MHz)", @"Medium (300 MHz)", @"High (375 MHz)", @"Max (450 MHz)"];
-    } else if ([chip hasPrefix:@"A9"]) {
-        return @[@"Low (300 MHz)", @"Medium (450 MHz)", @"High (525 MHz)", @"Max (600 MHz)"];
-    } else if ([chip hasPrefix:@"A11"]) {
-        return @[@"Low (500 MHz)", @"Medium (800 MHz)", @"High (975 MHz)", @"Max (1150 MHz)"];
-    } else if ([chip isEqualToString:@"A12"]) {
-        return @[@"Low (600 MHz)", @"Medium (900 MHz)", @"High (1075 MHz)", @"Max (1250 MHz)"];
-    } else if ([chip isEqualToString:@"A13"]) {
-        return @[@"Low (700 MHz)", @"Medium (1000 MHz)", @"High (1175 MHz)", @"Max (1350 MHz)"];
-    } else if ([chip isEqualToString:@"A14"]) {
-        return @[@"Low (1000 MHz)", @"Medium (1350 MHz)", @"High (1525 MHz)", @"Max (1700 MHz)"];
-    } else if ([chip hasPrefix:@"A15"]) {
-        return @[@"Low (1200 MHz)", @"Medium (1500 MHz)", @"High (1650 MHz)", @"Max (1800 MHz)"];
-    } else if ([chip isEqualToString:@"A16"]) {
-        return @[@"Low (1600 MHz)", @"Medium (2000 MHz)", @"High (2250 MHz)", @"Max (2500 MHz)"];
-    } else if ([chip hasPrefix:@"A17"]) {
-        return @[@"Low (1700 MHz)", @"Medium (2100 MHz)", @"High (2350 MHz)", @"Max (2600 MHz)"];
-    } else if ([chip hasPrefix:@"A18"]) {
-        return @[@"Low (1800 MHz)", @"Medium (2250 MHz)", @"High (2575 MHz)", @"Max (2900 MHz)"];
-    } else if ([chip isEqualToString:@"A19"]) {
-        return @[@"Low (1850 MHz)", @"Medium (2300 MHz)", @"High (2625 MHz)", @"Max (2950 MHz)"];
-    } else if ([chip hasPrefix:@"A19 Pro"]) {
-        return @[@"Low (1850 MHz)", @"Medium (2350 MHz)", @"High (2675 MHz)", @"Max (3000 MHz)"];
-    } else if ([chip isEqualToString:@"A20"]) {
-        return @[@"Low (1900 MHz)", @"Medium (2300 MHz)", @"High (2650 MHz)", @"Max (3000 MHz)"];
-    } else if ([chip hasPrefix:@"A20 Pro"]) {
-        return @[@"Low (1900 MHz)", @"Medium (2400 MHz)", @"High (2750 MHz)", @"Max (3100 MHz)"];
-    }
-    
-    return @[@"Low", @"Medium", @"High", @"Max"];
-}
-
+// ─────────────────────────────────────────────────────────────
+// LANGUAGE
+// ─────────────────────────────────────────────────────────────
 static NSInteger CLTMLanguageChoice(void) {
     CFStringRef appID = CFSTR("com.thermal.cltm.disabler");
     CFPreferencesAppSynchronize(appID);
@@ -177,35 +56,284 @@ static NSInteger CLTMLanguageChoice(void) {
     return choice;
 }
 
+static NSString *CLTMLanguagePrefix(void) {
+    NSInteger choice = CLTMLanguageChoice();
+    switch (choice) {
+        case 1: return @"vi";
+        case 2: return @"en";
+        case 3: return @"zh-Hans";
+        case 4: return @"zh-Hant";
+        case 5: return @"en-SG";
+        case 0:
+        default: break;
+    }
+    NSArray<NSString *> *prefs = [NSLocale preferredLanguages];
+    NSString *first = prefs.firstObject ?: @"en";
+    if ([first hasPrefix:@"vi"]) return @"vi";
+    if ([first hasPrefix:@"zh-Hant"] || [first hasPrefix:@"zh-TW"] || [first hasPrefix:@"zh-HK"]) return @"zh-Hant";
+    if ([first hasPrefix:@"zh"]) return @"zh-Hans";
+    if ([first hasPrefix:@"en-SG"] || [first hasPrefix:@"en_SG"]) return @"en-SG";
+    return @"en";
+}
+
+static NSString *CLTMLevelWord(int idx, NSString *lang) {
+    if ([lang hasPrefix:@"vi"]) {
+        return @[@"Thấp", @"Trung bình", @"Cao", @"Tối đa"][idx];
+    } else if ([lang hasPrefix:@"zh-Hans"] || [lang hasPrefix:@"zh-Hant"]) {
+        return @[@"低", @"中", @"高", @"最高"][idx];
+    }
+    return @[@"Low", @"Medium", @"High", @"Max"][idx];
+}
+
+// ─────────────────────────────────────────────────────────────
+// CHIP NAME (chỉ để debug / hiển thị, không dùng để lookup bảng)
+// ─────────────────────────────────────────────────────────────
+static NSString *CLTMDeviceModel(void) {
+    char model[256] = {0};
+    size_t len = sizeof(model);
+    if (sysctlbyname("hw.machine", model, &len, NULL, 0) != 0) return @"Unknown";
+    return [NSString stringWithUTF8String:model];
+}
+
+// ─────────────────────────────────────────────────────────────
+// IOREGISTRY — đọc voltage-states thật từ PMGR
+// ─────────────────────────────────────────────────────────────
+static uint64_t CLTMNormalizeFreq(uint32_t raw) {
+    if (raw == 0) return 0;
+    if (raw >= 100000000ULL) return raw;                    // Hz
+    if (raw >= 100000ULL)    return (uint64_t)raw * 1000ULL; // kHz
+    return (uint64_t)raw * 1000000ULL;                       // MHz
+}
+
+static NSArray<NSNumber *> *CLTMReadVoltageStates(io_registry_entry_t entry,
+                                                  CFStringRef key) {
+    CFDataRef data = (CFDataRef)IORegistryEntryCreateCFProperty(
+        entry, key, kCFAllocatorDefault, 0);
+    if (!data) return nil;
+
+    const uint8_t *bytes = CFDataGetBytePtr(data);
+    CFIndex len = CFDataGetLength(data);
+    NSUInteger count = len / 8;
+    if (count == 0) { CFRelease(data); return nil; }
+
+    NSMutableArray<NSNumber *> *freqs = [NSMutableArray arrayWithCapacity:count];
+    for (NSUInteger i = 0; i < count; i++) {
+        uint32_t freq = 0;
+        memcpy(&freq, bytes + i * 8, 4);
+        if (freq == 0) continue;
+        uint64_t hz = CLTMNormalizeFreq(freq);
+        if (hz > 0) [freqs addObject:@(hz)];
+    }
+    CFRelease(data);
+
+    // sort tăng dần, loại trùng
+    NSArray *sorted = [freqs sortedArrayUsingSelector:@selector(compare:)];
+    NSMutableArray *unique = [NSMutableArray array];
+    for (NSNumber *n in sorted) {
+        if (unique.count == 0 || ![unique.lastObject isEqualToNumber:n])
+            [unique addObject:n];
+    }
+    return unique;
+}
+
+static io_registry_entry_t CLTMGetPMGREntry(void) {
+    io_iterator_t iter = 0;
+    CFMutableDictionaryRef match = IOServiceMatching("AppleARMIODevice");
+    if (!match) return MACH_PORT_NULL;
+    if (IOServiceGetMatchingServices(kIOMainPortDefault, match, &iter) != KERN_SUCCESS)
+        return MACH_PORT_NULL;
+
+    io_registry_entry_t found = MACH_PORT_NULL;
+    io_registry_entry_t entry;
+    while ((entry = IOIteratorNext(iter))) {
+        io_name_t name;
+        IORegistryEntryGetName(entry, name);
+        if (strstr(name, "pmgr") != NULL) { found = entry; break; }
+        IOObjectRelease(entry);
+    }
+    IOObjectRelease(iter);
+    return found;
+}
+
+// Đọc 1 key từ PMGR, thử cả "-sram" và không
+static NSArray<NSNumber *> *CLTMReadPMGRKey(io_registry_entry_t pmgr, int idx) {
+    NSString *withSram = [NSString stringWithFormat:@"voltage-states%d-sram", idx];
+    NSArray *f = CLTMReadVoltageStates(pmgr, (__bridge CFStringRef)withSram);
+    if (f.count > 1) return f;
+    NSString *plain = [NSString stringWithFormat:@"voltage-states%d", idx];
+    f = CLTMReadVoltageStates(pmgr, (__bridge CFStringRef)plain);
+    return f.count > 1 ? f : nil;
+}
+
+// Đọc tất cả cluster freq có sẵn. Trả về mảng các mảng (mỗi mảng = 1 cluster).
+static NSArray<NSArray<NSNumber *> *> *CLTMReadAllClusters(io_registry_entry_t pmgr) {
+    NSMutableArray *all = [NSMutableArray array];
+    for (int i = 0; i <= 15; i++) {
+        NSArray *f = CLTMReadPMGRKey(pmgr, i);
+        if (f) [all addObject:f];
+    }
+    return all;
+}
+
+// Fallback đọc từ cache file (nếu tweak chính đã ghi)
+static NSArray<NSNumber *> *CLTMReadCacheFile(NSString *name) {
+    NSArray *dirs = @[
+        @"/var/mobile/Library/Preferences",
+        @"/var/jb/var/mobile/Library/Preferences",
+        @"/var/jb/Library/Preferences",
+    ];
+    for (NSString *dir in dirs) {
+        NSString *p = [dir stringByAppendingPathComponent:
+                       [NSString stringWithFormat:@"com.thermal.cltm.disabler.dvfs.%@.plist", name]];
+        NSArray *arr = [NSArray arrayWithContentsOfFile:p];
+        if (arr && arr.count > 0) {
+            NSMutableArray *nums = [NSMutableArray array];
+            for (id v in arr) {
+                if ([v isKindOfClass:[NSNumber class]]) [nums addObject:v];
+            }
+            if (nums.count > 0)
+                return [nums sortedArrayUsingSelector:@selector(compare:)];
+        }
+    }
+    return nil;
+}
+
+// Đọc CPU freq: ưu tiên cluster có max freq cao nhất (P-core)
+static NSArray<NSNumber *> *CLTMGetCPUFrequencies(void) {
+    io_registry_entry_t pmgr = CLTMGetPMGREntry();
+    if (pmgr != MACH_PORT_NULL) {
+        NSArray *clusters = CLTMReadAllClusters(pmgr);
+        IOObjectRelease(pmgr);
+
+        NSArray *best = nil;
+        uint64_t bestMax = 0;
+        // GPU thường là cluster cuối (states9). Bỏ qua cluster cuối nếu có nhiều cluster.
+        NSUInteger limit = clusters.count > 1 ? clusters.count - 1 : clusters.count;
+        for (NSUInteger i = 0; i < limit; i++) {
+            NSArray *f = clusters[i];
+            uint64_t m = f.lastObject.unsignedLongLongValue;
+            // CPU cluster hợp lệ thường 300 MHz – 5 GHz
+            if (m >= 300000000ULL && m <= 5500000000ULL && m > bestMax) {
+                bestMax = m;
+                best = f;
+            }
+        }
+        if (best) return best;
+    }
+
+    // Fallback: cache file
+    NSArray *cached = CLTMReadCacheFile(@"cpu");
+    if (cached) return cached;
+
+    return nil;
+}
+
+// GPU: ưu tiên cluster có max thấp hơn CPU một chút, thường là cluster cuối
+static NSArray<NSNumber *> *CLTMGetGPUFrequencies(void) {
+    io_registry_entry_t pmgr = CLTMGetPMGREntry();
+    if (pmgr != MACH_PORT_NULL) {
+        // Thử key 9 trực tiếp (đa số chip)
+        NSArray *g = CLTMReadPMGRKey(pmgr, 9);
+        if (g && g.lastObject.unsignedLongLongValue >= 200000000ULL) {
+            IOObjectRelease(pmgr);
+            return g;
+        }
+        // Thử key 8, 5
+        for (int k = 8; k >= 5; k--) {
+            NSArray *f = CLTMReadPMGRKey(pmgr, k);
+            if (f && f.lastObject.unsignedLongLongValue >= 200000000ULL &&
+                f.lastObject.unsignedLongLongValue <= 4000000000ULL) {
+                IOObjectRelease(pmgr);
+                return f;
+            }
+        }
+        IOObjectRelease(pmgr);
+    }
+
+    NSArray *cached = CLTMReadCacheFile(@"gpu");
+    if (cached) return cached;
+
+    return nil;
+}
+
+// ─────────────────────────────────────────────────────────────
+// TẠO TITLE từ mảng MHz thật
+// ─────────────────────────────────────────────────────────────
+static NSArray<NSString *> *CLTMTitlesFromFreqs(NSArray<NSNumber *> *freqs,
+                                                NSString *lang) {
+    if (!freqs || freqs.count == 0) {
+        NSMutableArray *arr = [NSMutableArray array];
+        for (int i = 0; i < 4; i++) [arr addObject:CLTMLevelWord(i, lang)];
+        return arr;
+    }
+
+    NSUInteger n = freqs.count;
+    NSUInteger idx[4];
+    if (n >= 4) {
+        idx[0] = 0;
+        idx[1] = n / 3;
+        idx[2] = (2 * n) / 3;
+        idx[3] = n - 1;
+    } else {
+        for (NSUInteger i = 0; i < 4; i++)
+            idx[i] = i < n ? i : n - 1;
+    }
+
+    NSMutableArray *titles = [NSMutableArray arrayWithCapacity:4];
+    for (int i = 0; i < 4; i++) {
+        double mhz = freqs[idx[i]].doubleValue / 1e6;
+        NSString *word = CLTMLevelWord(i, lang);
+        [titles addObject:[NSString stringWithFormat:@"%@ (%.0f MHz)", word, mhz]];
+    }
+    return titles;
+}
+
+static NSArray *get_cpu_freq_titles(void) {
+    NSArray *f = CLTMGetCPUFrequencies();
+    NSLog(@"[CLTM] CPU DVFS (%@): %@", CLTMDeviceModel(), f);
+    return CLTMTitlesFromFreqs(f, CLTMLanguagePrefix());
+}
+
+static NSArray *get_gpu_freq_titles(void) {
+    NSArray *f = CLTMGetGPUFrequencies();
+    NSLog(@"[CLTM] GPU DVFS (%@): %@", CLTMDeviceModel(), f);
+    return CLTMTitlesFromFreqs(f, CLTMLanguagePrefix());
+}
+
+// ─────────────────────────────────────────────────────────────
+// Cell type helper
+// ─────────────────────────────────────────────────────────────
 static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
-    if ([cellStr isEqualToString:@"PSGroupCell"]) return 0;
+    if ([cellStr isEqualToString:@"PSGroupCell"])  return 0;
     if ([cellStr isEqualToString:@"PSSwitchCell"]) return 6;
     if ([cellStr isEqualToString:@"PSSliderCell"]) return 5;
     if ([cellStr isEqualToString:@"PSLinkListCell"]) return 2;
-    if ([cellStr isEqualToString:@"PSLinkCell"]) return 1;
+    if ([cellStr isEqualToString:@"PSLinkCell"])   return 1;
     if ([cellStr isEqualToString:@"PSButtonCell"]) return 13;
     return 1;
 }
 
+@interface PSListController (CLTMPrivate)
+- (void)reloadSpecifier:(PSSpecifier *)spec animated:(BOOL)animated;
+- (NSArray *)loadSpecifiersFromPlistName:(NSString *)name target:(id)target;
+@end
+
+// ─────────────────────────────────────────────────────────────
 @implementation CLTMDisablerBaseController
 
-- (NSString *)cltmPlistName {
-    return @"Root";
-}
+- (NSString *)cltmPlistName { return @"Root"; }
 
 - (NSArray *)cltm_fallbackSpecifiersFromPlist:(NSString *)name {
     NSBundle *bundle = CLTMControllerBundle(self);
     NSString *path = [bundle pathForResource:name ofType:@"plist"];
     if (!path) {
-        NSArray *roots = [NSArray arrayWithObjects:
-                          @"/var/jb/Library/PreferenceBundles",
-                          @"/Library/PreferenceBundles", nil];
+        NSArray *roots = @[@"/var/jb/Library/PreferenceBundles",
+                           @"/Library/PreferenceBundles"];
         for (NSString *root in roots) {
             NSString *candidate = [root stringByAppendingPathComponent:
-                                   [NSString stringWithFormat:@"%@.bundle/%@.plist", name, name]];
+                                   [NSString stringWithFormat:@"CLTMDisablerPrefs.bundle/%@.plist", name]];
             if ([[NSFileManager defaultManager] fileExistsAtPath:candidate]) {
-                path = candidate;
-                break;
+                path = candidate; break;
             }
         }
     }
@@ -221,53 +349,41 @@ static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
 
     for (NSDictionary *item in rawItems) {
         if (![item isKindOfClass:[NSDictionary class]]) continue;
-        NSString *cellStr = [item objectForKey:@"cell"];
-        if (!cellStr) cellStr = @"";
-        NSString *label = [item objectForKey:@"label"];
-        if (!label) label = @"";
+        NSString *cellStr = [item objectForKey:@"cell"] ?: @"";
+        NSString *label   = [item objectForKey:@"label"] ?: @"";
         NSInteger cellType = CLTMCellTypeFromString(cellStr);
 
         PSSpecifier *spec = nil;
         if (cellType == 0) {
             spec = [PSSpecifier groupSpecifierWithName:label];
             id footer = [item objectForKey:@"footerText"];
-            if (footer) {
-                [spec setProperty:footer forKey:@"footerText"];
-            }
+            if (footer) [spec setProperty:footer forKey:@"footerText"];
         } else {
             Class detailClass = Nil;
             NSString *detailName = [item objectForKey:@"detail"];
-            if (detailName) {
-                detailClass = NSClassFromString(detailName);
-            }
+            if (detailName) detailClass = NSClassFromString(detailName);
+
             spec = [PSSpecifier preferenceSpecifierNamed:label
-                                                target:self
-                                                   set:setterSEL
-                                                   get:getterSEL
-                                                detail:detailClass
-                                                  cell:cellType
-                                                  edit:Nil];
+                                                  target:self
+                                                     set:setterSEL
+                                                     get:getterSEL
+                                                  detail:detailClass
+                                                    cell:cellType
+                                                    edit:Nil];
             for (NSString *k in item) {
                 if ([k isEqualToString:@"cell"] || [k isEqualToString:@"label"]) continue;
                 [spec setProperty:[item objectForKey:k] forKey:k];
             }
-            if ([item objectForKey:@"defaults"] && ![spec propertyForKey:@"defaults"]) {
+            if ([item objectForKey:@"defaults"] && ![spec propertyForKey:@"defaults"])
                 [spec setProperty:[item objectForKey:@"defaults"] forKey:@"defaults"];
-            }
-            if ([item objectForKey:@"key"] && ![spec propertyForKey:@"key"]) {
+            if ([item objectForKey:@"key"] && ![spec propertyForKey:@"key"])
                 [spec setProperty:[item objectForKey:@"key"] forKey:@"key"];
-            }
-            if ([item objectForKey:@"default"] && ![spec propertyForKey:@"default"]) {
+            if ([item objectForKey:@"default"] && ![spec propertyForKey:@"default"])
                 [spec setProperty:[item objectForKey:@"default"] forKey:@"default"];
-            }
-            if ([item objectForKey:@"postNotification"] && ![spec propertyForKey:@"PostNotification"]) {
+            if ([item objectForKey:@"postNotification"] && ![spec propertyForKey:@"PostNotification"])
                 [spec setProperty:[item objectForKey:@"postNotification"] forKey:@"PostNotification"];
-            }
         }
-
-        if (spec) {
-            [result addObject:spec];
-        }
+        if (spec) [result addObject:spec];
     }
     return [result count] > 0 ? result : nil;
 }
@@ -275,104 +391,113 @@ static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
 - (NSArray *)specifiers {
     Ivar iv = class_getInstanceVariable([PSListController class], "_specifiers");
     NSArray *current = iv ? object_getIvar(self, iv) : nil;
+    if (current && [current count]) return current;
 
-    if (current == nil || [current count] == 0) {
-        NSString *name = [self cltmPlistName];
-        NSArray *loaded = [self loadSpecifiersFromPlistName:name target:self];
-
-        if (!loaded || [loaded count] == 0) {
-            loaded = [self cltm_fallbackSpecifiersFromPlist:name];
-        }
-
-        if (!loaded || [loaded count] == 0) {
-            self.title = [NSString stringWithFormat:@"Empty/Missing %@", name];
-            loaded = [NSArray array];
-        } else {
-            [self cltm_applyLanguageToSpecifiers:loaded];
-            [self cltm_updateFrequencyLabels:loaded];  // Update frequency titles
-        }
-
-        if (iv) {
-            object_setIvar(self, iv, loaded);
-        }
-        current = loaded;
+    NSString *name = [self cltmPlistName];
+    NSArray *loaded = [self loadSpecifiersFromPlistName:name target:self];
+    if (!loaded || ![loaded count]) loaded = [self cltm_fallbackSpecifiersFromPlist:name];
+    if (!loaded || ![loaded count]) {
+        self.title = [NSString stringWithFormat:@"Empty/Missing %@", name];
+        loaded = @[];
+    } else {
+        [self cltm_applyLanguageToSpecifiers:loaded];
+        [self cltm_updateFrequencyLabels:loaded];
     }
-    return current;
+    if (iv) object_setIvar(self, iv, loaded);
+    return loaded;
+}
+
+// Quét lại mỗi lần vào — đảm bảo MHz đúng với máy hiện tại
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+
+    Ivar iv = class_getInstanceVariable([PSListController class], "_specifiers");
+    NSArray *specs = iv ? object_getIvar(self, iv) : nil;
+    if (!specs) specs = [self specifiers];
+    if (![specs count]) return;
+
+    [self cltm_updateFrequencyLabels:specs];
+    [self cltm_applyLanguageToSpecifiers:specs];
+
+    for (PSSpecifier *spec in specs) {
+        NSString *key = [spec propertyForKey:@"key"];
+        if ([key isEqualToString:@"CPUFrequency"] || [key isEqualToString:@"GPUFrequency"]) {
+            [self reloadSpecifier:spec animated:NO];
+        }
+    }
 }
 
 - (void)cltm_updateFrequencyLabels:(NSArray *)specs {
-    // Find CPU and GPU frequency specifiers and update their titles
     for (id spec in specs) {
         if (![spec respondsToSelector:@selector(propertyForKey:)]) continue;
-        
         NSString *key = [spec propertyForKey:@"key"];
         if (!key) continue;
-        
         if ([key isEqualToString:@"CPUFrequency"]) {
-            NSArray *titles = get_cpu_freq_titles();
-            [spec setProperty:titles forKey:@"validTitles"];
+            [spec setProperty:get_cpu_freq_titles() forKey:@"validTitles"];
         } else if ([key isEqualToString:@"GPUFrequency"]) {
-            NSArray *titles = get_gpu_freq_titles();
-            [spec setProperty:titles forKey:@"validTitles"];
+            [spec setProperty:get_gpu_freq_titles() forKey:@"validTitles"];
         }
     }
 }
 
 - (void)cltm_applyLanguageToSpecifiers:(NSArray *)specs {
     NSInteger choice = CLTMLanguageChoice();
-    if (choice == 0 || [specs count] == 0) {
-        return;
-    }
+    if (choice == 0 || [specs count] == 0) return;
 
     NSBundle *bundle = CLTMControllerBundle(self);
     NSString *plistPath = [bundle pathForResource:[self cltmPlistName] ofType:@"plist"];
     if (!plistPath) return;
 
     NSArray *rawItems = [[NSDictionary dictionaryWithContentsOfFile:plistPath] objectForKey:@"items"];
-    if ([rawItems count] != [specs count]) {
-        return;
-    }
+    if ([rawItems count] != [specs count]) return;
 
-    NSDictionary *vi = nil;
-    if (choice == 1) {
-        NSString *stringsPath = [bundle pathForResource:[self cltmPlistName]
-                                                 ofType:@"strings"
-                                            inDirectory:@"vi.lproj"];
-        if (stringsPath) {
-            vi = [NSDictionary dictionaryWithContentsOfFile:stringsPath];
-        }
-    }
+    NSString *lang = CLTMLanguagePrefix();
+    NSBundle *langBundle = [NSBundle bundleWithPath:[bundle pathForResource:lang ofType:@"lproj"]];
+    if (!langBundle) return;
+
+    NSDictionary *strings = [NSDictionary dictionaryWithContentsOfFile:
+                             [langBundle pathForResource:@"Localizable" ofType:@"strings"]];
+    if (!strings) strings = [NSDictionary dictionaryWithContentsOfFile:
+                             [langBundle pathForResource:@"Root" ofType:@"strings"]];
+    if (!strings) return;
 
     for (NSUInteger i = 0; i < [specs count]; i++) {
         id spec = [specs objectAtIndex:i];
         NSDictionary *item = [rawItems objectAtIndex:i];
 
+        NSString *key = [item objectForKey:@"key"];
+        BOOL isFreq = [key isEqualToString:@"CPUFrequency"] ||
+                      [key isEqualToString:@"GPUFrequency"];
+
         NSString *label = [item objectForKey:@"label"];
         if (label && [spec respondsToSelector:@selector(setName:)]) {
-            NSString *translated = [vi objectForKey:label];
-            [spec setName:(translated ? translated : label)];
+            NSString *t = [strings objectForKey:label];
+            [spec setName:(t ?: label)];
         }
 
         NSString *footer = [item objectForKey:@"footerText"];
         if (footer && [spec respondsToSelector:@selector(setProperty:forKey:)]) {
-            NSString *translated = [vi objectForKey:footer];
-            [spec setProperty:(translated ? translated : footer) forKey:@"footerText"];
+            NSString *t = [strings objectForKey:footer];
+            [spec setProperty:(t ?: footer) forKey:@"footerText"];
         }
 
-        NSArray *titles = [item objectForKey:@"validTitles"];
-        if (titles && [spec respondsToSelector:@selector(setProperty:forKey:)]) {
-            NSMutableArray *localized = [NSMutableArray arrayWithCapacity:[titles count]];
-            for (NSString *t in titles) {
-                NSString *translated = [vi objectForKey:t];
-                [localized addObject:(translated ? translated : t)];
+        if (!isFreq) {
+            NSArray *titles = [item objectForKey:@"validTitles"];
+            if (titles && [spec respondsToSelector:@selector(setProperty:forKey:)]) {
+                NSMutableArray *loc = [NSMutableArray arrayWithCapacity:[titles count]];
+                for (NSString *t in titles) {
+                    NSString *tr = [strings objectForKey:t];
+                    [loc addObject:(tr ?: t)];
+                }
+                [spec setProperty:loc forKey:@"validTitles"];
             }
-            [spec setProperty:localized forKey:@"validTitles"];
         }
     }
 }
 
 @end
 
+// ─────────────────────────────────────────────────────────────
 @implementation CLTMDisablerRootListController
 
 - (void)confirmUserspaceReboot {
@@ -401,34 +526,24 @@ static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
 @end
 
 @implementation CLTMDisablerNormalController
-
-- (NSString *)cltmPlistName {
-    return @"Normal";
-}
-
+- (NSString *)cltmPlistName { return @"Normal"; }
 @end
 
 @implementation CLTMDisablerWarningController
-
-- (NSString *)cltmPlistName {
-    return @"Warning";
-}
-
+- (NSString *)cltmPlistName { return @"Warning"; }
 @end
 
 @implementation CLTMDisablerDangerController
 
-- (NSString *)cltmPlistName {
-    return @"Danger";
-}
+- (NSString *)cltmPlistName { return @"Danger"; }
 
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
 
-    if (objc_getAssociatedObject(self, &kCLTMDangerWarnedKey)) {
-        return;
-    }
-    objc_setAssociatedObject(self, &kCLTMDangerWarnedKey, [NSNumber numberWithBool:YES], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (objc_getAssociatedObject(self, &kCLTMDangerWarnedKey)) return;
+    objc_setAssociatedObject(self, &kCLTMDangerWarnedKey,
+                             [NSNumber numberWithBool:YES],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
     UIAlertController *alert =
         [UIAlertController alertControllerWithTitle:CLTMLocalized(@"Dangerous settings")
