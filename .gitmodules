@@ -1,0 +1,3 @@
+[submodule "KernelPatches/libjailbreak"]
+	path = KernelPatches/libjailbreak
+	url = https://github.com/opa334/Dopamine.git
