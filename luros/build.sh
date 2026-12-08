@@ -302,11 +302,28 @@ EOF
 
 chmod 755 "$stage/DEBIAN/postrm"
 
-# Build deb package
+# Build the package to one deterministic filename. Do not select the first
+# *.deb in LUROS_PACKAGE_DIR: that may be an older build left in the folder.
 echo "Building deb package..."
-dpkg-deb -b --root-owner-group "$stage" "${LUROS_PACKAGE_DIR:?}/"
+mkdir -p "${LUROS_PACKAGE_DIR:?}"
+PACKAGE_VERSION="2.1.0"
+PACKAGE_FILE="${LUROS_PACKAGE_DIR}/com.thermal.cltm.disabler_${PACKAGE_VERSION}_${PKG_ARCH}.deb"
+rm -f "$PACKAGE_FILE"
 
-PACKAGE_FILE=$(ls -1 "${LUROS_PACKAGE_DIR:?}"/*.deb | head -1)
+dpkg-deb -b --root-owner-group "$stage" "$PACKAGE_FILE"
+
+# Verify the exact artifact just produced, not a stale package.
+[ -s "$PACKAGE_FILE" ] || {
+    echo "ERROR: dpkg-deb did not create a non-empty package: $PACKAGE_FILE"
+    exit 1
+}
+if command -v dpkg-deb >/dev/null 2>&1; then
+    echo "Verifying package contents..."
+    dpkg-deb --info "$PACKAGE_FILE"
+    dpkg-deb --contents "$PACKAGE_FILE"
+fi
+
 echo "Build complete: $(ls -lh "$PACKAGE_FILE")"
+echo "Uncompressed installed size (from control): $(dpkg-deb -f "$PACKAGE_FILE" Installed-Size 2>/dev/null || echo unavailable) KB"
 echo "Package: $PACKAGE_FILE"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
