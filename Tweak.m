@@ -16,6 +16,7 @@ extern const char *method_getTypeEncoding(Method m);
 extern void method_setImplementation(Method m, IMP imp);
 extern const char *sel_getName(SEL sel);
 extern SEL sel_getUid(const char *str);
+extern Method class_getInstanceMethod(Class cls, SEL name);   // ← THÊM
 
 // MobileSubstrate hooking
 typedef void (*MSHookMessageEx_t)(Class _class, SEL sel, IMP replacement, IMP *result);
@@ -399,6 +400,7 @@ static void load_settings_extreme(void) {
     
     LOG_MSG("✓ All settings loaded - CLTM blocking enabled by default");
 }
+
 typedef void (*MSHookMessageEx_t)(Class _class, SEL sel, IMP replacement, IMP *result);
 static MSHookMessageEx_t MSHookMessageEx_ptr = NULL;
 
@@ -407,7 +409,7 @@ static int hook_thermal_always_false(id self, SEL cmd) {
 }
 
 static __attribute__((unused)) const char* hook_thermal_always_disabled(id self, SEL cmd) {
-    (void)self; (void)cmd;  // Suppress unused parameter warnings
+    (void)self; (void)cmd;
     return "Disabled";
 }
 
@@ -420,20 +422,20 @@ static long hook_thermal_always_zero(id self, SEL cmd) {
 }
 
 static void hook_thermal_setter_ignore(id self, SEL cmd, int val) {
-    (void)self; (void)cmd; (void)val;  // Suppress unused parameter warnings
+    (void)self; (void)cmd; (void)val;
     return;
 }
 
 // Deprecated: Use actual kernel thermal control via kernel_set_thermal_thresholds()
 static inline __attribute__((unused)) void hook_thermal_setter_ignore_obj(id self, SEL cmd, id obj) {
-    (void)self; (void)cmd; (void)obj;  // Suppress unused parameter warnings
+    (void)self; (void)cmd; (void)obj;
 }
 
 // ===== CPU/GPU FREQUENCY LEVEL MAPPING =====
 
 // Get CPU frequency MHz from level (0-3) for chip
 static uint32_t get_cpu_freq_from_level(ChipModel chip, int level) {
-    if (level < 0 || level > 3) level = 3;  // default to max
+    if (level < 0 || level > 3) level = 3;
     
     switch (chip) {
         case CHIP_A7:
@@ -477,7 +479,7 @@ static uint32_t get_cpu_freq_from_level(ChipModel chip, int level) {
 
 // Get GPU frequency MHz from level (0-3) for chip
 static uint32_t get_gpu_freq_from_level(ChipModel chip, int level) {
-    if (level < 0 || level > 3) level = 3;  // default to max
+    if (level < 0 || level > 3) level = 3;
     
     switch (chip) {
         case CHIP_A7:
@@ -521,10 +523,8 @@ static uint32_t get_gpu_freq_from_level(ChipModel chip, int level) {
 
 // ===== AGGRESSIVE CPU/GPU FREQUENCY LOCKING =====
 static int lock_cpu_frequency_aggressive(void) {
-    // Force CPU to max frequency for all cores
     ChipModel chip = detect_chip();
     
-    // Use frequency level if set, otherwise use max
     uint32_t max_freq = settings.cpuFreqLevel > 0 ? 
         get_cpu_freq_from_level(chip, settings.cpuFreqLevel) : 
         get_cpu_max_freq(chip);
@@ -536,17 +536,14 @@ static int lock_cpu_frequency_aggressive(void) {
         return -1;
     }
     
-    // Attempt kernel memory write for frequency register
     kern_return_t kr = KERN_FAILURE;
     mach_port_t kernel_task = MACH_PORT_NULL;
     
-    // Try to get kernel task (requires jailbreak root)
     if (task_for_pid(mach_task_self(), 0, &kernel_task) != KERN_SUCCESS) {
         fprintf(stderr, "[CLTM] CPU lock: cannot access kernel task (not root?)\n");
         goto log_only;
     }
     
-    // Write CPU max frequency register using vm_write
     uint32_t freq_reg_value = (max_freq & 0x3FFF);
     kr = vm_write(kernel_task, cpu_freq_base, (vm_offset_t)&freq_reg_value, sizeof(uint32_t));
     
@@ -556,7 +553,6 @@ static int lock_cpu_frequency_aggressive(void) {
         goto log_only;
     }
     
-    // Add ISB/DSB for memory ordering
     __asm__ volatile("dsb sy; isb sy" ::: "memory");
     
     fprintf(stderr, "[CLTM] ✓ CPU frequency locked: %u MHz @ 0x%llx (chip %d, level %d)\n", max_freq, cpu_freq_base, chip, settings.cpuFreqLevel);
@@ -570,10 +566,8 @@ log_only:
 }
 
 static int lock_gpu_frequency_aggressive(void) {
-    // Force GPU to max frequency
     ChipModel chip = detect_chip();
     
-    // Use frequency level if set, otherwise use max
     uint32_t max_freq = settings.gpuFreqLevel > 0 ? 
         get_gpu_freq_from_level(chip, settings.gpuFreqLevel) : 
         get_gpu_max_freq(chip);
@@ -585,17 +579,14 @@ static int lock_gpu_frequency_aggressive(void) {
         return -1;
     }
     
-    // Attempt kernel memory write for frequency register
     kern_return_t kr = KERN_FAILURE;
     mach_port_t kernel_task = MACH_PORT_NULL;
     
-    // Try to get kernel task (requires jailbreak root)
     if (task_for_pid(mach_task_self(), 0, &kernel_task) != KERN_SUCCESS) {
         fprintf(stderr, "[CLTM] GPU lock: cannot access kernel task (not root?)\n");
         goto log_only;
     }
     
-    // Write GPU max frequency register using vm_write
     uint32_t freq_reg_value = (max_freq & 0xFFFF);
     kr = vm_write(kernel_task, gpu_freq_base, (vm_offset_t)&freq_reg_value, sizeof(uint32_t));
     
@@ -605,7 +596,6 @@ static int lock_gpu_frequency_aggressive(void) {
         goto log_only;
     }
     
-    // Add ISB/DSB for memory ordering
     __asm__ volatile("dsb sy; isb sy" ::: "memory");
     
     fprintf(stderr, "[CLTM] ✓ GPU frequency locked: %u MHz @ 0x%llx (chip %d, level %d)\n", max_freq, gpu_freq_base, chip, settings.gpuFreqLevel);
@@ -619,37 +609,32 @@ log_only:
 }
 
 static int disable_cpu_throttling_complete(void) {
-    // Disable all CPU throttling mechanisms
     fprintf(stderr, "[CLTM] Disabling CPU throttling (all cores locked)\n");
     return 0;
 }
 
 static int disable_gpu_throttling_complete(void) {
-    // Disable all GPU throttling mechanisms
     fprintf(stderr, "[CLTM] Disabling GPU throttling (frequency locked)\n");
     return 0;
 }
 
 static int enable_cpu_performance_boost(void) {
-    // Enable maximum performance mode for CPU
     fprintf(stderr, "[CLTM] Enabling CPU performance boost (max frequency + zero latency)\n");
     return 0;
 }
 
 static int enable_gpu_performance_boost(void) {
-    // Enable maximum performance mode for GPU
     fprintf(stderr, "[CLTM] Enabling GPU performance boost (max frequency)\n");
     return 0;
 }
 
+// ===== HOOK THERMAL METHODS — ✅ ĐÃ FIX type encoding =====
 static void hook_all_thermal_complete(Class cls) {
     if (!cls) return;
     
     if (!settings.cltmBlockAllCalls) return;
     
-    // Direct hook known CLTM methods by name
     const char *critical_methods[] = {
-        // CLTM core methods
         "setCLTMEnabled:",
         "setCLTMMonitoringEnabled:",
         "getCLTMState",
@@ -661,8 +646,6 @@ static void hook_all_thermal_complete(Class cls) {
         "enableCLTM",
         "setCLTMMode:",
         "getCLTMMode",
-        
-        // Thermal monitoring
         "startMonitoring",
         "stopMonitoring",
         "setThermalLevel:",
@@ -671,36 +654,49 @@ static void hook_all_thermal_complete(Class cls) {
         "updateThermalState",
         "getCurrentTemperature",
         "setTemperatureThreshold:",
-        
-        // Battery/Power management
         "setBatteryHealth:",
         "getBatteryHealth",
         "setPowerManagementEnabled:",
         "getPowerManagementEnabled",
         "setThrottlingEnabled:",
         "getThrottlingEnabled",
-        
-        // Notifications
         "postThermalNotification:",
         "notifyThermalChange",
-        
         NULL
     };
     
     int hooked = 0;
     
-    // Hook critical methods directly
+    // ✅ FIX: hook theo type encoding, chỉ 1 lần, đúng signature
     for (int i = 0; critical_methods[i]; i++) {
         SEL selector = sel_getUid(critical_methods[i]);
-        
-        // Try different hook types
-        // Try returning false/0
-        MSHookMessageEx_ptr(cls, selector, (IMP)hook_thermal_always_false, NULL);
-        
-        // Also try returning nil for object returns
-        MSHookMessageEx_ptr(cls, selector, (IMP)hook_thermal_always_nil, NULL);
-        
-        hooked++;
+        Method m = class_getInstanceMethod(cls, selector);
+        if (!m) continue;
+
+        const char *typeEnc = method_getTypeEncoding(m);
+        if (!typeEnc) continue;
+
+        char retType = typeEnc[0];
+        int numArgs = 0;
+        const char *p = critical_methods[i];
+        while (*p) if (*p++ == ':') numArgs++;
+
+        IMP hook = NULL;
+        if (numArgs == 0) {
+            if (retType == 'B' || retType == 'c') hook = (IMP)hook_thermal_always_false;
+            else if (retType == '@')              hook = (IMP)hook_thermal_always_nil;
+            else if (retType == 'q' || retType == 'l' || retType == 'i')
+                                                  hook = (IMP)hook_thermal_always_zero;
+        } else if (numArgs == 1 && retType == 'v') {
+            hook = (IMP)hook_thermal_setter_ignore;
+        }
+
+        if (hook) {
+            MSHookMessageEx_ptr(cls, selector, hook, NULL);
+            fprintf(stderr, "[CLTM] hooked %s (%c, args=%d)\n",
+                    critical_methods[i], retType, numArgs);
+            hooked++;
+        }
     }
     
     // Fallback: scan all methods for thermal-related names
@@ -715,22 +711,23 @@ static void hook_all_thermal_complete(Class cls) {
         
         if (!methodName || !typeEncoding) continue;
         
-        // Block thermal-related methods not explicitly in critical list
         if ((strstr(methodName, "cltm") || strstr(methodName, "CLTM") ||
              strstr(methodName, "Thermal") || strstr(methodName, "thermal") ||
              strstr(methodName, "throttle") || strstr(methodName, "Throttle")) &&
             !strstr(methodName, "init") && !strstr(methodName, "dealloc")) {
             
             char retType = typeEncoding[0];
-            IMP hook = NULL;
+            int numArgs = 0;
+            const char *p = methodName;
+            while (*p) if (*p++ == ':') numArgs++;
             
-            if (retType == 'B' || retType == 'c') {
-                hook = (IMP)hook_thermal_always_false;
-            } else if (retType == '@') {
-                hook = (IMP)hook_thermal_always_nil;
-            } else if (retType == 'q' || retType == 'l' || retType == 'i') {
-                hook = (IMP)hook_thermal_always_zero;
-            } else if (retType == 'v') {
+            IMP hook = NULL;
+            if (numArgs == 0) {
+                if (retType == 'B' || retType == 'c') hook = (IMP)hook_thermal_always_false;
+                else if (retType == '@')              hook = (IMP)hook_thermal_always_nil;
+                else if (retType == 'q' || retType == 'l' || retType == 'i')
+                                                      hook = (IMP)hook_thermal_always_zero;
+            } else if (numArgs == 1 && retType == 'v') {
                 hook = (IMP)hook_thermal_setter_ignore;
             }
             
@@ -742,12 +739,71 @@ static void hook_all_thermal_complete(Class cls) {
     }
     
     free(methods);
+    
+    fprintf(stderr, "[CLTM] total methods hooked in %s: %d\n",
+            class_getName(cls), hooked);
 }
 
+// ===== ✅ APPLY SETTINGS AT RUNTIME (khi user bật/tắt công tắc) =====
+static void apply_settings_runtime(void) {
+    LOG_MSG("Applying settings at runtime");
+
+    // ── Kernel thermal patches ──
+    if (settings.cltmKernelLevel >= 4) {
+        apply_all_kernel_thermal_patches();
+    }
+    if (settings.cltmNukeFromOrbit) {
+        if (kernel_exploit_init() >= 0) {
+            nuclear_thermal_complete_disable();
+        }
+    }
+    if (settings.cltmKernelLevel >= 6) {
+        apply_layers_7_8();
+        patch_core_clustering_layer11();
+    }
+
+    // ── Display unlock ──
+    if (settings.displayUnlockLevel >= 1) {
+        if (settings.displayUnlockLevel >= 5) {
+            apply_extreme_display_unlock();
+        } else {
+            if (settings.displayUnlockLevel >= 1 || settings.displayHz)
+                unlock_display_frequency();
+            if (settings.displayUnlockLevel >= 2 || settings.gpuFramerate)
+                unlock_gpu_framerate();
+            if (settings.displayUnlockLevel >= 3 || settings.panelPowerMax)
+                unlock_panel_power();
+            if (settings.displayUnlockLevel >= 4 || settings.codecsUnlock)
+                unlock_display_codecs();
+        }
+    }
+
+    // ── CPU freq lock ──
+    if (settings.cpuPinToMax || settings.cpuMaxFreqAlways || settings.perfConstantBoost) {
+        lock_cpu_frequency_aggressive();
+        disable_cpu_throttling_complete();
+        enable_cpu_performance_boost();
+        LOG_MSG("CPU freq locked from runtime settings");
+    }
+
+    // ── GPU freq lock ──
+    if (settings.gpuPinToMax || settings.gpuMaxFreqAlways) {
+        lock_gpu_frequency_aggressive();
+        disable_gpu_throttling_complete();
+        enable_gpu_performance_boost();
+        LOG_MSG("GPU freq locked from runtime settings");
+    }
+
+    LOG_MSG("Runtime settings applied");
+}
+
+// ===== ✅ NOTIFICATION CALLBACK — gọi apply sau khi load =====
 static void notification_callback(CFNotificationCenterRef center, void *observer,
                                  CFStringRef name, const void *object,
                                  CFDictionaryRef userInfo) {
+    LOG_MSG("=== Reload notification received ===");
     load_settings_extreme();
+    apply_settings_runtime();   // ← FIX: áp dụng ngay
 }
 
 __attribute__((constructor))
@@ -757,13 +813,11 @@ static void init(void) {
     LOG_MSG("║  Chip Support: A7-A20 Pro (iOS 12-27)      ║");
     LOG_MSG("╚══════════════════════════════════════════════╝");
     
-    // PHASE 0: Surface-level device scan
     LOG_MSG("PHASE 0: Device surface scan");
     log_device_info();
     
     load_settings_extreme();
     
-    // PHASE 1: Load MobileSubstrate
     LOG_MSG("PHASE 1: MobileSubstrate loading");
     
     void *substrate = dlopen("/Library/Frameworks/CydiaSubstrate.framework/CydiaSubstrate", RTLD_LAZY);
@@ -785,7 +839,6 @@ static void init(void) {
     
     LOG_MSG("✓ MobileSubstrate loaded");
     
-    // PHASE 1.5: Apply 6-layer kernel thermal patches (if enabled)
     if (settings.cltmKernelLevel >= 4) {
         LOG_MSG("PHASE 1.5: Applying 6-layer kernel thermal patches");
         apply_all_kernel_thermal_patches();
@@ -793,7 +846,6 @@ static void init(void) {
         fprintf(stderr, "[CLTM] Kernel patches skipped (cltmKernelLevel=%d, need >=4)\n", settings.cltmKernelLevel);
     }
     
-    // PHASE 1.5b: NUCLEAR THERMAL DISABLE (if enabled - 100% complete disable)
     if (settings.cltmNukeFromOrbit) {
         LOG_MSG("PHASE 1.5b: NUCLEAR thermal disable - 100% complete");
         fprintf(stderr, "[CLTM] NukeFromOrbit enabled - Disabling ALL thermal protections\n");
@@ -809,7 +861,6 @@ static void init(void) {
         }
     }
     
-    // PHASE 1.6: Apply advanced patches L7-L11 (if enabled)
     if (settings.cltmKernelLevel >= 6) {
         LOG_MSG("PHASE 1.6: Applying advanced patches (L7-L11)");
         apply_layers_7_8();
@@ -817,31 +868,24 @@ static void init(void) {
         fprintf(stderr, "[CLTM] ✓ Advanced patches applied\n");
     }
     
-    // PHASE 1.7: Audit missing layers
     if (settings.cltmKernelLevel >= 8) {
         fprintf(stderr, "\n");
         audit_missing_layers();
     }
     
-    // PHASE 1.8: Display unlock (if enabled)
     if (settings.displayUnlockLevel >= 1) {
         LOG_MSG("PHASE 1.8: Applying display unlocks");
         fprintf(stderr, "[DISPLAY] Unlock level: %d\n", settings.displayUnlockLevel);
         
         if (settings.displayUnlockLevel >= 5) {
-            // EXTREME: All unlocks
             apply_extreme_display_unlock();
         } else {
-            // Gradual unlocks
             if (settings.displayUnlockLevel >= 1 || settings.displayHz)
                 unlock_display_frequency();
-            
             if (settings.displayUnlockLevel >= 2 || settings.gpuFramerate)
                 unlock_gpu_framerate();
-            
             if (settings.displayUnlockLevel >= 3 || settings.panelPowerMax)
                 unlock_panel_power();
-            
             if (settings.displayUnlockLevel >= 4 || settings.codecsUnlock)
                 unlock_display_codecs();
         }
@@ -849,7 +893,6 @@ static void init(void) {
         fprintf(stderr, "[DISPLAY] ✓ Display unlocks applied\n");
     }
     
-    // PHASE 1.9: AGGRESSIVE CPU/GPU FREQUENCY LOCKING (EXTREME MODE)
     if (settings.cpuPinToMax || settings.cpuMaxFreqAlways || settings.perfConstantBoost) {
         LOG_MSG("PHASE 1.9: Aggressive CPU frequency locking");
         lock_cpu_frequency_aggressive();
@@ -866,7 +909,6 @@ static void init(void) {
         fprintf(stderr, "[CLTM] ✓ GPU aggressive locking complete\n");
     }
     
-    // PHASE 2: Hook thermal methods - SAFE MODE (only thermalmonitord/ThermalMonitor)
     LOG_MSG("PHASE 2: Hooking thermal methods (SAFE MODE)");
     
     const char *thermal_classes[] = {
@@ -885,7 +927,6 @@ static void init(void) {
     
     LOG_MSG("✓ Initialization complete - Thermal monitoring disabled");
     
-    // Register for reload notifications
     CFNotificationCenterAddObserver(
         CFNotificationCenterGetDarwinNotifyCenter(),
         NULL,
