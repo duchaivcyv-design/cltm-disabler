@@ -4,6 +4,12 @@ CLTMDisablerPrefs_INSTALL_PATH = /Library/PreferenceBundles
 CLTMDisablerPrefs_CLASS_FILES_DIR = .
 CLTMDisablerPrefs_CLASS_FILES = PLRootListController.m
 
+# Framework cần cho PLRootListController.m (UIAlertController, IORegistry đọc DVFS)
+CLTMDisablerPrefs_FRAMEWORKS = Foundation UIKit IOKit
+
+# Entitlements để Settings được phép đọc IORegistry (PMGR voltage-states)
+CLTMDisablerPrefs_CODESIGN_FLAGS = -Sentitlements.plist
+
 CLTMDisablerPrefs_RESOURCE_FOLDERS = Resources
 CLTMDisablerPrefs_RESOURCES = \
 	Resources/Root.plist \
