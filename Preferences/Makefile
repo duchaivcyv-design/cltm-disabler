@@ -18,6 +18,7 @@ CLTMDisablerPrefs_RESOURCES = \
 	Resources/Danger.plist \
 	Resources/vi.lproj \
 	Resources/en_SG.lproj \
+    Resources/zh-Hant.lproj \
 	Resources/zh-Hans.lproj
 
 include $(THEOS)/makefiles/bundle.mk
