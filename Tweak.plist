@@ -6,28 +6,34 @@
 	<dict>
 		<key>Bundles</key>
 		<array>
+			<!-- Kernel R/W init + PMGR write: chạy trong SpringBoard -->
+			<string>com.apple.springboard</string>
+
+			<!-- Display/GPU control: điều khiển framebuffer + AGX -->
+			<string>com.apple.backboardd</string>
+
+			<!-- CPU P-state + power management -->
+			<string>com.apple.powerd</string>
+
+			<!-- Thermal monitoring: tắt CLTM + throttle -->
 			<string>com.apple.thermal</string>
 			<string>com.apple.ThermalMonitor</string>
+
+			<!-- UI hiển thị MHz + nút ép xung -->
 			<string>com.torrekie.Battman</string>
+
+			<!-- Settings bundle load -->
 			<string>com.apple.Preferences</string>
-			<string>com.apple.UIKit</string>
-			<string>com.apple.springboard</string>
-			<string>com.apple.GraphicsServices</string>
-			<string>com.apple.CoreGraphics</string>
-			<string>com.apple.QuartzCore</string>
-			<string>com.apple.DisplayServices</string>
 		</array>
 		<key>Executables</key>
 		<array>
-			<string>ThermalMonitor</string>
-			<string>thermalmonitord</string>
+			<string>SpringBoard</string>
+			<string>backboardd</string>
+			<string>powerd</string>
 			<string>Battman</string>
 			<string>Preferences</string>
-			<string>SpringBoard</string>
-			<string>mediaserverd</string>
-			<string>syslogd</string>
-			<string>usernotificationd</string>
-			<string>CommCenter</string>
+			<string>thermalmonitord</string>
+			<string>ThermalMonitor</string>
 		</array>
 	</dict>
 </dict>
