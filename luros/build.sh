@@ -92,6 +92,8 @@ echo "Building for architectures: $ARCHS (64-bit only for iOS 12.0+)"
 # Create staging directories
 mkdir -p "$stage/DEBIAN"
 mkdir -p "$stage${LUROS_PREFIX}/Library/MobileSubstrate/DynamicLibraries"
+mkdir -p "$stage${LUROS_PREFIX}/Library/PreferenceBundles/CLTMDisablerPrefs.bundle"
+mkdir -p "$stage${LUROS_PREFIX}/Library/PreferenceLoader/Preferences"
 
 # Compile tweak for each architecture
 OUTPUT_DYLIB="$stage${LUROS_PREFIX}/Library/MobileSubstrate/DynamicLibraries/CLTMDisabler.dylib"
@@ -151,6 +153,67 @@ fi
 # Sign dylib
 echo "Signing dylib..."
 ldid -S "$OUTPUT_DYLIB"
+
+# Build and stage the Preferences pane.
+# The Luros build path previously omitted this bundle entirely, unlike CI.
+PREF_BUNDLE="$stage${LUROS_PREFIX}/Library/PreferenceBundles/CLTMDisablerPrefs.bundle"
+PREF_ENTRY="$stage${LUROS_PREFIX}/Library/PreferenceLoader/Preferences"
+PREF_BINS=""
+
+echo "Building Preferences bundle..."
+for ARCH in $ARCHS; do
+    PREF_BIN="${TMPDIR}CLTMDisablerPrefs-${ARCH}"
+    clang -arch "$ARCH" \\
+        -isysroot "$SDK_ROOT" \\
+        -miphoneos-version-min=12.0 \\
+        -fPIC -O2 -Wall -Wno-deprecated-declarations \\
+        -bundle -undefined dynamic_lookup \\
+        -framework Foundation -framework UIKit -framework IOKit \\
+        -I"${LUROS_PROJECT_ROOT:?}" \\
+        -I"${LUROS_PROJECT_ROOT:?}"/Preferences \\
+        "${LUROS_PROJECT_ROOT:?}"/Preferences/PLRootListController.m \\
+        -o "$PREF_BIN"
+    PREF_BINS="$PREF_BINS $PREF_BIN"
+done
+
+if echo "$ARCHS" | grep -q "arm64e" && [ "$LIPO_AVAILABLE" -eq 1 ]; then
+    lipo -create $PREF_BINS -output "$PREF_BUNDLE/CLTMDisablerPrefs"
+else
+    mv "$(echo "$PREF_BINS" | awk '{print $1}')" "$PREF_BUNDLE/CLTMDisablerPrefs"
+fi
+rm -f $PREF_BINS
+
+if [ "$STRIP_SYMBOLS" -eq 1 ]; then
+    strip -x "$PREF_BUNDLE/CLTMDisablerPrefs" 2>/dev/null || true
+fi
+ldid -S "$PREF_BUNDLE/CLTMDisablerPrefs"
+
+for RESOURCE in Info.plist Root.plist Normal.plist Warning.plist Danger.plist; do
+    cp "${LUROS_PROJECT_ROOT:?}/Preferences/Resources/$RESOURCE" "$PREF_BUNDLE/$RESOURCE"
+done
+
+# Preserve the actual locale directory names present in the repository.
+for LOCALE_DIR in "${LUROS_PROJECT_ROOT:?}"/Preferences/Resources/*.lproj; do
+    [ -d "$LOCALE_DIR" ] || continue
+    cp -R "$LOCALE_DIR" "$PREF_BUNDLE/"
+done
+
+cp "${LUROS_PROJECT_ROOT:?}/Preferences/Resources/entry.plist" \
+   "$PREF_ENTRY/CLTMDisabler.plist"
+
+for REQUIRED_FILE in \
+    "$PREF_BUNDLE/CLTMDisablerPrefs" \
+    "$PREF_BUNDLE/Info.plist" \
+    "$PREF_BUNDLE/Root.plist" \
+    "$PREF_BUNDLE/Normal.plist" \
+    "$PREF_BUNDLE/Warning.plist" \
+    "$PREF_BUNDLE/Danger.plist" \
+    "$PREF_ENTRY/CLTMDisabler.plist"; do
+    [ -f "$REQUIRED_FILE" ] || {
+        echo "ERROR: missing required Preferences file: $REQUIRED_FILE"
+        exit 1
+    }
+done
 
 # Copy filter plist
 echo "Copying filter plist..."
