@@ -102,9 +102,9 @@ static NSString *CLTMDeviceModel(void) {
 // ─────────────────────────────────────────────────────────────
 static uint64_t CLTMNormalizeFreq(uint32_t raw) {
     if (raw == 0) return 0;
-    if (raw >= 100000000ULL) return raw;                    // Hz
+    if (raw >= 100000000ULL) return raw;                     // Hz
     if (raw >= 100000ULL)    return (uint64_t)raw * 1000ULL; // kHz
-    return (uint64_t)raw * 1000000ULL;                       // MHz
+    return (uint64_t)raw * 1000000ULL;                        // MHz
 }
 
 static NSArray<NSNumber *> *CLTMReadVoltageStates(io_registry_entry_t entry,
@@ -128,7 +128,6 @@ static NSArray<NSNumber *> *CLTMReadVoltageStates(io_registry_entry_t entry,
     }
     CFRelease(data);
 
-    // sort tăng dần, loại trùng
     NSArray *sorted = [freqs sortedArrayUsingSelector:@selector(compare:)];
     NSMutableArray *unique = [NSMutableArray array];
     for (NSNumber *n in sorted) {
@@ -142,7 +141,7 @@ static io_registry_entry_t CLTMGetPMGREntry(void) {
     io_iterator_t iter = 0;
     CFMutableDictionaryRef match = IOServiceMatching("AppleARMIODevice");
     if (!match) return MACH_PORT_NULL;
-    // iOS 15+ dùng kIOMainPortDefault; trên iOS 12-14 fallback về 0 (MACH_PORT_NULL)
+    // Dùng 0 (MACH_PORT_NULL) thay cho kIOMainPortDefault để tương thích iOS 12-14
     if (IOServiceGetMatchingServices(0, match, &iter) != KERN_SUCCESS)
         return MACH_PORT_NULL;
 
@@ -158,7 +157,6 @@ static io_registry_entry_t CLTMGetPMGREntry(void) {
     return found;
 }
 
-// Đọc 1 key từ PMGR, thử cả "-sram" và không
 static NSArray<NSNumber *> *CLTMReadPMGRKey(io_registry_entry_t pmgr, int idx) {
     NSString *withSram = [NSString stringWithFormat:@"voltage-states%d-sram", idx];
     NSArray *f = CLTMReadVoltageStates(pmgr, (__bridge CFStringRef)withSram);
@@ -210,7 +208,8 @@ static NSArray<NSNumber *> *CLTMGetCPUFrequencies(void) {
         NSUInteger limit = clusters.count > 1 ? clusters.count - 1 : clusters.count;
         for (NSUInteger i = 0; i < limit; i++) {
             NSArray *f = clusters[i];
-            uint64_t m = f.lastObject.unsignedLongLongValue;
+            // FIX: cast tường minh sang NSNumber
+            uint64_t m = [(NSNumber *)f.lastObject unsignedLongLongValue];
             if (m >= 300000000ULL && m <= 5500000000ULL && m > bestMax) {
                 bestMax = m;
                 best = f;
@@ -229,14 +228,16 @@ static NSArray<NSNumber *> *CLTMGetGPUFrequencies(void) {
     io_registry_entry_t pmgr = CLTMGetPMGREntry();
     if (pmgr != MACH_PORT_NULL) {
         NSArray *g = CLTMReadPMGRKey(pmgr, 9);
-        if (g && g.lastObject.unsignedLongLongValue >= 200000000ULL) {
+        // FIX: cast tường minh sang NSNumber
+        if (g && [(NSNumber *)g.lastObject unsignedLongLongValue] >= 200000000ULL) {
             IOObjectRelease(pmgr);
             return g;
         }
         for (int k = 8; k >= 5; k--) {
             NSArray *f = CLTMReadPMGRKey(pmgr, k);
-            if (f && f.lastObject.unsignedLongLongValue >= 200000000ULL &&
-                f.lastObject.unsignedLongLongValue <= 4000000000ULL) {
+            // FIX: cast tường minh sang NSNumber
+            if (f && [(NSNumber *)f.lastObject unsignedLongLongValue] >= 200000000ULL &&
+                [(NSNumber *)f.lastObject unsignedLongLongValue] <= 4000000000ULL) {
                 IOObjectRelease(pmgr);
                 return f;
             }
@@ -272,7 +273,8 @@ static NSArray<NSString *> *CLTMTitlesFromFreqs(NSArray<NSNumber *> *freqs,
 
     NSMutableArray *titles = [NSMutableArray arrayWithCapacity:4];
     for (int i = 0; i < 4; i++) {
-        double mhz = freqs[idx[i]].doubleValue / 1e6;
+        // FIX: cast tường minh sang NSNumber
+        double mhz = [(NSNumber *)freqs[idx[i]] doubleValue] / 1e6;
         NSString *word = CLTMLevelWord(i, lang);
         [titles addObject:[NSString stringWithFormat:@"%@ (%.0f MHz)", word, mhz]];
     }
