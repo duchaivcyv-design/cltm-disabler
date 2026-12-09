@@ -9,6 +9,7 @@
 #import <sys/sysctl.h>
 #import <string.h>
 #import <IOKit/IOKitLib.h>
+#import "../KernelPatches/FrequencyLabels.h"
 
 extern char **environ;
 
@@ -92,7 +93,7 @@ static NSString *CLTMLanguagePrefix(void) {
     if ([first hasPrefix:@"vi"]) return @"vi";
     if ([first hasPrefix:@"zh-Hant"] || [first hasPrefix:@"zh-TW"] || [first hasPrefix:@"zh-HK"]) return @"zh-Hant";
     if ([first hasPrefix:@"zh"]) return @"zh-Hans";
-    if ([first hasPrefix:@"en-SG"] || [first hasPrefix:@"en_SG"]) return @"en-SG";
+    if ([first hasPrefix:@"en-SG"] || [first hasPrefix:@"en_SG"]) return @"en_SG";
     return @"en";
 }
 
@@ -118,7 +119,7 @@ static NSString *CLTMDeviceModel(void) {
 // ─────────────────────────────────────────────────────────────
 // IOREGISTRY — đọc voltage-states thật từ PMGR
 // ─────────────────────────────────────────────────────────────
-static uint64_t CLTMNormalizeFreq(uint32_t raw) {
+static uint64_t CLTMNormalizeFreq(uint64_t raw) {
     if (raw == 0) return 0;
     if (raw >= 100000000ULL) return raw;                     // Hz
     if (raw >= 100000ULL)    return (uint64_t)raw * 1000ULL; // kHz
@@ -127,24 +128,42 @@ static uint64_t CLTMNormalizeFreq(uint32_t raw) {
 
 static NSArray<NSNumber *> *CLTMReadVoltageStates(io_registry_entry_t entry,
                                                   CFStringRef key) {
-    CFDataRef data = (CFDataRef)IORegistryEntryCreateCFProperty(
+    CFPropertyListRef property = IORegistryEntryCreateCFProperty(
         entry, key, kCFAllocatorDefault, 0);
-    if (!data) return nil;
+    if (!property) return nil;
 
-    const uint8_t *bytes = CFDataGetBytePtr(data);
-    CFIndex len = CFDataGetLength(data);
-    NSUInteger count = len / 8;
-    if (count == 0) { CFRelease(data); return nil; }
-
-    NSMutableArray<NSNumber *> *freqs = [NSMutableArray arrayWithCapacity:count];
-    for (NSUInteger i = 0; i < count; i++) {
-        uint32_t freq = 0;
-        memcpy(&freq, bytes + i * 8, 4);
-        if (freq == 0) continue;
-        uint64_t hz = CLTMNormalizeFreq(freq);
-        if (hz > 0) [freqs addObject:@(hz)];
+    NSMutableArray<NSNumber *> *freqs = [NSMutableArray array];
+    if (CFGetTypeID(property) == CFDataGetTypeID()) {
+        CFDataRef data = (CFDataRef)property;
+        const uint8_t *bytes = CFDataGetBytePtr(data);
+        CFIndex len = CFDataGetLength(data);
+        // PMGR voltage-state entries are 8-byte tuples: frequency + voltage.
+        if (bytes && len >= 8 && (len % 8) == 0) {
+            NSUInteger count = (NSUInteger)(len / 8);
+            for (NSUInteger i = 0; i < count; i++) {
+                uint32_t rawFreq = 0;
+                memcpy(&rawFreq, bytes + (i * 8), sizeof(rawFreq));
+                uint64_t hz = CLTMNormalizeFreq(rawFreq);
+                if (hz >= 100000000ULL && hz <= 5500000000ULL)
+                    [freqs addObject:@(hz)];
+            }
+        }
+    } else if (CFGetTypeID(property) == CFArrayGetTypeID()) {
+        // Some registry providers expose the frequency list as numeric values.
+        CFArrayRef values = (CFArrayRef)property;
+        CFIndex count = CFArrayGetCount(values);
+        for (CFIndex i = 0; i < count; i++) {
+            CFTypeRef value = CFArrayGetValueAtIndex(values, i);
+            if (!value || CFGetTypeID(value) != CFNumberGetTypeID()) continue;
+            int64_t rawFreq = 0;
+            if (!CFNumberGetValue((CFNumberRef)value, kCFNumberSInt64Type, &rawFreq) || rawFreq <= 0) continue;
+            uint64_t hz = CLTMNormalizeFreq((uint64_t)rawFreq);
+            if (hz >= 100000000ULL && hz <= 5500000000ULL)
+                [freqs addObject:@(hz)];
+        }
     }
-    CFRelease(data);
+    CFRelease(property);
+    if (freqs.count == 0) return nil;
 
     NSArray *sorted = [freqs sortedArrayUsingSelector:@selector(compare:)];
     NSMutableArray *unique = [NSMutableArray array];
@@ -184,13 +203,20 @@ static NSArray<NSNumber *> *CLTMReadPMGRKey(io_registry_entry_t pmgr, int idx) {
     return f.count > 1 ? f : nil;
 }
 
-static NSArray<NSArray<NSNumber *> *> *CLTMReadAllClusters(io_registry_entry_t pmgr) {
-    NSMutableArray *all = [NSMutableArray array];
+static NSArray<NSDictionary *> *CLTMReadAllClusters(io_registry_entry_t pmgr) {
+    NSMutableArray<NSDictionary *> *all = [NSMutableArray array];
     for (int i = 0; i <= 15; i++) {
-        NSArray *f = CLTMReadPMGRKey(pmgr, i);
-        if (f) [all addObject:f];
+        NSArray<NSNumber *> *freqs = CLTMReadPMGRKey(pmgr, i);
+        if (freqs.count > 1) {
+            [all addObject:@{@"index": @(i), @"frequencies": freqs}];
+            NSLog(@"[CLTM] PMGR voltage-states%d: %@", i, freqs);
+        }
     }
     return all;
+}
+
+static uint64_t CLTMMaxFrequency(NSArray<NSNumber *> *frequencies) {
+    return [(NSNumber *)frequencies.lastObject unsignedLongLongValue];
 }
 
 static NSArray<NSNumber *> *CLTMReadCacheFile(NSString *name) {
@@ -218,62 +244,83 @@ static NSArray<NSNumber *> *CLTMReadCacheFile(NSString *name) {
 static NSArray<NSNumber *> *CLTMGetCPUFrequencies(void) {
     io_registry_entry_t pmgr = CLTMGetPMGREntry();
     if (pmgr != MACH_PORT_NULL) {
-        NSArray *clusters = CLTMReadAllClusters(pmgr);
+        NSArray<NSDictionary *> *clusters = CLTMReadAllClusters(pmgr);
         IOObjectRelease(pmgr);
 
-        NSArray *best = nil;
+        // Keep the existing GPU cluster priority (9, then 8..5), but do not
+        // assume the final discovered property is always the GPU cluster.
+        NSInteger gpuIndex = -1;
+        for (NSInteger candidate = 9; candidate >= 5; candidate--) {
+            for (NSDictionary *cluster in clusters) {
+                if ([[cluster objectForKey:@"index"] integerValue] != candidate) continue;
+                NSArray *freqs = [cluster objectForKey:@"frequencies"];
+                uint64_t maxHz = CLTMMaxFrequency(freqs);
+                if (maxHz >= 100000000ULL && maxHz <= 4000000000ULL) {
+                    gpuIndex = candidate;
+                    break;
+                }
+            }
+            if (gpuIndex >= 0) break;
+        }
+
+        NSArray<NSNumber *> *best = nil;
         uint64_t bestMax = 0;
-        NSUInteger limit = clusters.count > 1 ? clusters.count - 1 : clusters.count;
-        for (NSUInteger i = 0; i < limit; i++) {
-            NSArray *f = clusters[i];
-            // FIX: cast tường minh sang NSNumber
-            uint64_t m = [(NSNumber *)f.lastObject unsignedLongLongValue];
-            if (m >= 300000000ULL && m <= 5500000000ULL && m > bestMax) {
-                bestMax = m;
-                best = f;
+        for (NSDictionary *cluster in clusters) {
+            NSInteger index = [[cluster objectForKey:@"index"] integerValue];
+            if (index == gpuIndex) continue;
+            NSArray<NSNumber *> *freqs = [cluster objectForKey:@"frequencies"];
+            uint64_t maxHz = CLTMMaxFrequency(freqs);
+            if (maxHz >= 300000000ULL && maxHz <= 5500000000ULL && maxHz > bestMax) {
+                bestMax = maxHz;
+                best = freqs;
             }
         }
-        if (best) return best;
+        if (best.count > 1) {
+            NSLog(@"[CLTM] Selected CPU DVFS: %@ (max %.0f MHz)", best, bestMax / 1e6);
+            return best;
+        }
+        NSLog(@"[CLTM] CPU DVFS scan: no valid PMGR cluster found");
     }
 
     NSArray *cached = CLTMReadCacheFile(@"cpu");
-    if (cached) return cached;
-
+    if (cached.count > 1) return cached;
     return nil;
 }
 
 static NSArray<NSNumber *> *CLTMGetGPUFrequencies(void) {
     io_registry_entry_t pmgr = CLTMGetPMGREntry();
     if (pmgr != MACH_PORT_NULL) {
-        NSArray *g = CLTMReadPMGRKey(pmgr, 9);
-        // FIX: cast tường minh sang NSNumber
-        if (g && [(NSNumber *)g.lastObject unsignedLongLongValue] >= 200000000ULL) {
-            IOObjectRelease(pmgr);
-            return g;
-        }
-        for (int k = 8; k >= 5; k--) {
-            NSArray *f = CLTMReadPMGRKey(pmgr, k);
-            // FIX: cast tường minh sang NSNumber
-            if (f && [(NSNumber *)f.lastObject unsignedLongLongValue] >= 200000000ULL &&
-                [(NSNumber *)f.lastObject unsignedLongLongValue] <= 4000000000ULL) {
-                IOObjectRelease(pmgr);
-                return f;
+        NSArray<NSDictionary *> *clusters = CLTMReadAllClusters(pmgr);
+        IOObjectRelease(pmgr);
+
+        // Preserve the repository's existing PMGR GPU-index search order.
+        for (NSInteger candidate = 9; candidate >= 5; candidate--) {
+            for (NSDictionary *cluster in clusters) {
+                if ([[cluster objectForKey:@"index"] integerValue] != candidate) continue;
+                NSArray<NSNumber *> *freqs = [cluster objectForKey:@"frequencies"];
+                uint64_t maxHz = CLTMMaxFrequency(freqs);
+                if (freqs.count > 1 && maxHz >= 100000000ULL && maxHz <= 4000000000ULL) {
+                    NSLog(@"[CLTM] Selected GPU DVFS index %ld: %@", (long)candidate, freqs);
+                    return freqs;
+                }
             }
         }
-        IOObjectRelease(pmgr);
+        NSLog(@"[CLTM] GPU DVFS scan: no valid PMGR GPU cluster found");
     }
 
     NSArray *cached = CLTMReadCacheFile(@"gpu");
-    if (cached) return cached;
-
+    if (cached.count > 1) return cached;
     return nil;
 }
 
 static NSArray<NSString *> *CLTMTitlesFromFreqs(NSArray<NSNumber *> *freqs,
                                                 NSString *lang) {
     if (!freqs || freqs.count == 0) {
+        NSString *suffix = [lang hasPrefix:@"vi"] ? @" (chưa quét được)" :
+                           (([lang hasPrefix:@"zh-Hans"] || [lang hasPrefix:@"zh-Hant"]) ? @"（未检测到）" : @" (not detected)");
         NSMutableArray *arr = [NSMutableArray array];
-        for (int i = 0; i < 4; i++) [arr addObject:CLTMLevelWord(i, lang)];
+        for (int i = 0; i < 4; i++)
+            [arr addObject:[CLTMLevelWord(i, lang) stringByAppendingString:suffix]];
         return arr;
     }
 
@@ -299,16 +346,45 @@ static NSArray<NSString *> *CLTMTitlesFromFreqs(NSArray<NSNumber *> *freqs,
     return titles;
 }
 
+// Build Preferences titles from the per-chip MHz tables already defined in
+// KernelPatches/FrequencyLabels.h. Do not replace these values with PMGR data.
+static NSArray *CLTMTitlesFromBuiltinLabels(BOOL gpu) {
+    char *low = NULL, *medium = NULL, *high = NULL, *maximum = NULL;
+    if (gpu) {
+        get_gpu_freq_labels(&low, &medium, &high, &maximum);
+    } else {
+        get_cpu_freq_labels(&low, &medium, &high, &maximum);
+    }
+
+    const char *rawLabels[4] = { low, medium, high, maximum };
+    NSMutableArray *titles = [NSMutableArray arrayWithCapacity:4];
+    NSString *lang = CLTMLanguagePrefix();
+
+    for (int i = 0; i < 4; i++) {
+        const char *raw = rawLabels[i] ? rawLabels[i] : "";
+        const char *paren = strchr(raw, '(');
+        unsigned int mhz = 0;
+        BOOL hasMHz = (paren && sscanf(paren, "(%u MHz)", &mhz) == 1 && mhz > 0);
+        if (hasMHz) {
+            [titles addObject:[NSString stringWithFormat:@"%@ (%u MHz)", CLTMLevelWord(i, lang), mhz]];
+        } else {
+            NSString *suffix = [lang hasPrefix:@"vi"] ? @" (không nhận diện chip)" :
+                (([lang hasPrefix:@"zh-Hans"] || [lang hasPrefix:@"zh-Hant"]) ? @"（芯片未识别）" : @" (chip not recognized)");
+            [titles addObject:[[CLTMLevelWord(i, lang) stringByAppendingString:suffix] copy]];
+        }
+    }
+
+    NSLog(@"[CLTM] %@ built-in MHz table for %@: %@",
+          gpu ? @"GPU" : @"CPU", CLTMDeviceModel(), titles);
+    return titles;
+}
+
 static NSArray *get_cpu_freq_titles(void) {
-    NSArray *f = CLTMGetCPUFrequencies();
-    NSLog(@"[CLTM] CPU DVFS (%@): %@", CLTMDeviceModel(), f);
-    return CLTMTitlesFromFreqs(f, CLTMLanguagePrefix());
+    return CLTMTitlesFromBuiltinLabels(NO);
 }
 
 static NSArray *get_gpu_freq_titles(void) {
-    NSArray *f = CLTMGetGPUFrequencies();
-    NSLog(@"[CLTM] GPU DVFS (%@): %@", CLTMDeviceModel(), f);
-    return CLTMTitlesFromFreqs(f, CLTMLanguagePrefix());
+    return CLTMTitlesFromBuiltinLabels(YES);
 }
 
 static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
@@ -447,8 +523,7 @@ static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
 }
 
 - (void)cltm_applyLanguageToSpecifiers:(NSArray *)specs {
-    NSInteger choice = CLTMLanguageChoice();
-    if (choice == 0 || [specs count] == 0) return;
+    if ([specs count] == 0) return;
 
     NSBundle *bundle = CLTMControllerBundle(self);
     NSString *plistPath = [bundle pathForResource:[self cltmPlistName] ofType:@"plist"];
@@ -474,11 +549,19 @@ static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
     NSBundle *langBundle = [NSBundle bundleWithPath:langPath];
     if (!langBundle) return;
 
-    NSDictionary *strings = [NSDictionary dictionaryWithContentsOfFile:
-                             [langBundle pathForResource:@"Localizable" ofType:@"strings"]];
-    if (!strings) strings = [NSDictionary dictionaryWithContentsOfFile:
-                             [langBundle pathForResource:@"Root" ofType:@"strings"]];
-    if (!strings) return;
+    // Root.strings contains shared labels and alerts; each subpage has its
+    // own table (Normal.strings, Warning.strings, Danger.strings).
+    NSMutableDictionary *strings = [NSMutableDictionary dictionary];
+    NSString *rootStringsPath = [langBundle pathForResource:@"Root" ofType:@"strings"];
+    NSDictionary *rootStrings = rootStringsPath ?
+        [NSDictionary dictionaryWithContentsOfFile:rootStringsPath] : nil;
+    if ([rootStrings isKindOfClass:[NSDictionary class]]) [strings addEntriesFromDictionary:rootStrings];
+
+    NSString *pageStringsPath = [langBundle pathForResource:[self cltmPlistName] ofType:@"strings"];
+    NSDictionary *pageStrings = pageStringsPath ?
+        [NSDictionary dictionaryWithContentsOfFile:pageStringsPath] : nil;
+    if ([pageStrings isKindOfClass:[NSDictionary class]]) [strings addEntriesFromDictionary:pageStrings];
+    if (strings.count == 0) return;
 
     NSUInteger itemCount = MIN([specs count], [rawItems count]);
     for (NSUInteger i = 0; i < itemCount; i++) {

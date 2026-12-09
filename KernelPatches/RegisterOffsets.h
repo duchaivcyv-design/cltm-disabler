@@ -80,18 +80,21 @@ static ChipModel detect_chip(void) {
             return CHIP_A14;
         }
         
-        // A15 - iPhone 13/13 mini
-        if (strstr(model, "iPhone14,2") || strstr(model, "iPhone14,3")) {
+        // A15 - iPhone 13 / 13 mini / SE (3rd generation) / 14 / 14 Plus
+        if (strstr(model, "iPhone14,4") || strstr(model, "iPhone14,5") ||
+            strstr(model, "iPhone14,6") || strstr(model, "iPhone14,7") ||
+            strstr(model, "iPhone14,8")) {
             return CHIP_A15;
         }
-        
-        // A15 Pro - iPhone 13 Pro/Pro Max
-        if (strstr(model, "iPhone14,5") || strstr(model, "iPhone14,6")) {
+
+        // A15 - iPhone 13 Pro / 13 Pro Max (5-core GPU bin)
+        if (strstr(model, "iPhone14,2") || strstr(model, "iPhone14,3")) {
             return CHIP_A15_PRO;
         }
-        
-        // A16 - iPhone 14 Pro/Pro Max
-        if (strstr(model, "iPhone15,1") || strstr(model, "iPhone15,2")) {
+
+        // A16 - iPhone 14 Pro / 14 Pro Max
+        if (strstr(model, "iPhone15,2") || strstr(model, "iPhone15,3") ||
+            strstr(model, "iPhone15,4") || strstr(model, "iPhone15,5")) {
             return CHIP_A16;
         }
         

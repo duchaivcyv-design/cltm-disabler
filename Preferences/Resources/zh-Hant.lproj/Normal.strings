@@ -1,19 +1,19 @@
-/* Chinese Simplified (Mainland & Singapore) */
+/* Chinese Traditional */
 "Core" = "核心";
-"Lower-risk options: state display, logging, monitoring and protection." = "低风险选项：状态显示、日志记录、监控和保护。";
-"Disable CLTM (Comfort Long-Term Monitoring) state" = "禁用 CLTM（舒适长期监控）状态";
-"Detailed logging" = "详细日志记录";
-"Monitor CPU temperature" = "监控 CPU 温度";
-"Monitor memory" = "监控内存";
-"Protection" = "保护";
-"These features help protect the device from overheating." = "这些功能有助于保护设备免受过热。";
-"Extreme fire protection (10 safety levels)" = "极端防火保护（10 个安全级别）";
-"Triple redundant temperature monitoring" = "三重冗余温度监控";
-"Aggressive fan control (100% at 60°C)" = "激进风扇控制（60°C 时 100%）";
-"Emergency shutdown at 95°C" = "95°C 时紧急关闭";
-"CLTM emergency safety net (90°C fallback)" = "CLTM 紧急安全网（90°C 备用）";
-"Media" = "媒体";
-"Video codecs and frame rate limit." = "视频编解码器和帧率限制。";
-"Unlock video codecs (H.264/H.265 240 FPS)" = "解锁视频编解码器（H.264/H.265 240 FPS）";
-"Remove FPS cap (uncapped)" = "移除 FPS 限制（无限制）";
+"Lower-risk options: state display, logging, monitoring and protection." = "低風險選項：狀態顯示、日誌記錄、監控和保護。";
+"Disable CLTM (Comfort Long-Term Monitoring) state" = "禁用 CLTM（舒適長期監控）狀態";
+"Detailed logging" = "詳細日誌記錄";
+"Monitor CPU temperature" = "監控 CPU 溫度";
+"Monitor memory" = "監控內存";
+"Protection" = "保護";
+"These features help protect the device from overheating." = "這些功能有助於保護設備免受過熱。";
+"Extreme fire protection (10 safety levels)" = "極端防火保護（10 個安全級別）";
+"Triple redundant temperature monitoring" = "三重冗余溫度監控";
+"Aggressive fan control (100% at 60°C)" = "激進風扇控制（60°C 時 100%）";
+"Emergency shutdown at 95°C" = "95°C 時緊急關閉";
+"CLTM emergency safety net (90°C fallback)" = "CLTM 緊急安全網（90°C 備用）";
+"Media" = "媒體";
+"Video codecs and frame rate limit." = "視頻編解碼器和幀率限制。";
+"Unlock video codecs (H.264/H.265 240 FPS)" = "解鎖視頻編解碼器（H.264/H.265 240 FPS）";
+"Remove FPS cap (uncapped)" = "移除 FPS 限制（無限制）";
 "Normal" = "普通";
