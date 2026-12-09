@@ -197,6 +197,10 @@ ldid -S "$PREF_BUNDLE/CLTMDisablerPrefs"
 for RESOURCE in Info.plist Root.plist Normal.plist Warning.plist Danger.plist; do
     cp "${LUROS_PROJECT_ROOT:?}/Preferences/Resources/$RESOURCE" "$PREF_BUNDLE/$RESOURCE"
 done
+# Include the clickable Settings banner in the Preferences bundle.
+if [ -f "${LUROS_PROJECT_ROOT:?}/Preferences/Resources/CLTMBanner.png" ]; then
+    cp "${LUROS_PROJECT_ROOT:?}/Preferences/Resources/CLTMBanner.png" "$PREF_BUNDLE/CLTMBanner.png"
+fi
 
 # Preserve the actual locale directory names present in the repository.
 for LOCALE_DIR in "${LUROS_PROJECT_ROOT:?}"/Preferences/Resources/*.lproj; do

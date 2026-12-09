@@ -23,3 +23,5 @@ CLTMDisablerPrefs_RESOURCES = \
 	Resources/ms.lproj
 
 include $(THEOS)/makefiles/bundle.mk
+
+CLTMDisablerPrefs_RESOURCE_FILES += Resources/CLTMBanner.png

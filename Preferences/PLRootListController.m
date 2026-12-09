@@ -116,6 +116,29 @@ static NSString *CLTMDeviceModel(void) {
     return [NSString stringWithUTF8String:model];
 }
 
+static NSString *CLTMChipName(void) {
+    switch (detect_chip()) {
+        case CHIP_A7: return @"Apple A7"; case CHIP_A8: return @"Apple A8";
+        case CHIP_A9: return @"Apple A9"; case CHIP_A10: return @"Apple A10 Fusion";
+        case CHIP_A11: return @"Apple A11 Bionic"; case CHIP_A12: return @"Apple A12 Bionic";
+        case CHIP_A13: return @"Apple A13 Bionic"; case CHIP_A14: return @"Apple A14 Bionic";
+        case CHIP_A15: return @"Apple A15 Bionic"; case CHIP_A15_PRO: return @"Apple A15 Bionic (Pro GPU)";
+        case CHIP_A16: return @"Apple A16 Bionic"; case CHIP_A17_PRO: return @"Apple A17 Pro";
+        case CHIP_A18: return @"Apple A18"; case CHIP_A18_PRO: return @"Apple A18 Pro";
+        case CHIP_A19: return @"Apple A19"; case CHIP_A19_PRO: return @"Apple A19 Pro";
+        case CHIP_A20: return @"Apple A20"; case CHIP_A20_PRO: return @"Apple A20 Pro";
+        default: return @"Unknown chip";
+    }
+}
+
+static NSString *CLTMFrequencySummary(BOOL gpu) {
+    char *low = NULL, *medium = NULL, *high = NULL, *maximum = NULL;
+    if (gpu) get_gpu_freq_labels(&low, &medium, &high, &maximum);
+    else get_cpu_freq_labels(&low, &medium, &high, &maximum);
+    return [NSString stringWithFormat:@"%s  |  %s  |  %s  |  %s",
+            low ?: "N/A", medium ?: "N/A", high ?: "N/A", maximum ?: "N/A"];
+}
+
 // ─────────────────────────────────────────────────────────────
 // IOREGISTRY — đọc voltage-states thật từ PMGR
 // ─────────────────────────────────────────────────────────────
@@ -601,7 +624,132 @@ static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
 @end
 
 // ─────────────────────────────────────────────────────────────
+@interface CLTMDeviceInfoController : UIViewController
+@end
+
+@implementation CLTMDeviceInfoController
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = CLTMLocalized(@"Device information");
+    self.view.backgroundColor = [UIColor blackColor];
+    UIScrollView *scroll = [[[UIScrollView alloc] initWithFrame:self.view.bounds] autorelease];
+    scroll.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [self.view addSubview:scroll];
+    UILabel *info = [[[UILabel alloc] initWithFrame:CGRectMake(20, 24, self.view.bounds.size.width - 40, 420)] autorelease];
+    info.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    info.numberOfLines = 0;
+    info.font = [UIFont fontWithName:@"Menlo" size:14] ?: [UIFont systemFontOfSize:14];
+    info.textColor = [UIColor labelColor];
+    NSBundle *bundle = [NSBundle bundleForClass:[CLTMDisablerBaseController class]];
+    NSString *version = [bundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"Unknown";
+    NSString *text = [NSString stringWithFormat:
+        @"DEVICE INFORMATION\n\nDevice: %@\nModel: %@\nChip: %@\niOS: %@\nTweak version: %@\n\nCPU presets (built-in):\n%@\n\nGPU presets (built-in):\n%@\n\nNote: MHz values are preset labels from this project's FrequencyLabels.h. They are not live clock measurements and do not prove that the hardware is currently running at those frequencies.",
+        [[UIDevice currentDevice] name], CLTMDeviceModel(), CLTMChipName(),
+        [[UIDevice currentDevice] systemVersion], version,
+        CLTMFrequencySummary(NO), CLTMFrequencySummary(YES)];
+    info.text = text;
+    [info sizeToFit];
+    CGRect f = info.frame; f.size.width = self.view.bounds.size.width - 40; info.frame = f;
+    [scroll addSubview:info];
+    scroll.contentSize = CGSizeMake(self.view.bounds.size.width, CGRectGetMaxY(info.frame) + 30);
+}
+@end
+
 @implementation CLTMDisablerRootListController
+
+// One-time surface scan for this device + iOS build. This selects and caches
+// the matching profile; it deliberately does not write kernel registers.
+- (void)cltm_scanDeviceOnceIfNeeded {
+    NSString *model = CLTMDeviceModel();
+    NSString *ios = [[UIDevice currentDevice] systemVersion] ?: @"Unknown";
+    NSString *cacheKey = [NSString stringWithFormat:@"CLTMDeviceScan.v1.%@.%@", model, ios];
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    NSDictionary *cached = [defaults dictionaryForKey:cacheKey];
+    if ([cached isKindOfClass:[NSDictionary class]] &&
+        [[cached objectForKey:@"scanValid"] boolValue]) return;
+
+    // Avoid blocking Settings while collecting basic hardware identifiers.
+    UIAlertController *scan = [UIAlertController alertControllerWithTitle:CLTMLocalized(@"Scanning device")
+        message:CLTMLocalized(@"Checking device model, Apple chip and compatible profile…")
+        preferredStyle:UIAlertControllerStyleAlert];
+    UIActivityIndicatorView *spinner = [[[UIActivityIndicatorView alloc]
+        initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhiteLarge] autorelease];
+    spinner.translatesAutoresizingMaskIntoConstraints = NO;
+    [spinner startAnimating];
+    [scan.view addSubview:spinner];
+    [NSLayoutConstraint activateConstraints:@[
+        [spinner.centerXAnchor constraintEqualToAnchor:scan.view.centerXAnchor],
+        [spinner.bottomAnchor constraintEqualToAnchor:scan.view.bottomAnchor constant:-18]
+    ]];
+    [self presentViewController:scan animated:YES completion:nil];
+
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        ChipModel chip = detect_chip();
+        uint64_t cpuBase = get_cpu_freq_base(chip);
+        uint64_t gpuBase = get_gpu_freq_base(chip);
+        BOOL valid = (chip != CHIP_UNKNOWN && cpuBase != 0 && gpuBase != 0 &&
+                      ![model isEqualToString:@"Unknown"]);
+        NSDictionary *result = @{
+            @"scanValid": @(valid),
+            @"model": model ?: @"Unknown",
+            @"chip": @((NSInteger)chip),
+            @"ios": ios,
+            @"cpuProfileAvailable": @(cpuBase != 0),
+            @"gpuProfileAvailable": @(gpuBase != 0),
+            @"scanDate": [NSDate date]
+        };
+        if (valid) {
+            [defaults setObject:result forKey:cacheKey];
+            [defaults synchronize];
+        }
+        if (self.presentedViewController == scan) [scan dismissViewControllerAnimated:YES completion:^{
+            NSString *message = valid ?
+                [NSString stringWithFormat:CLTMLocalized(@"Device: %@\nChip: %@\niOS: %@\nCPU/GPU profile: matched\n\nThe matching profile is cached for this device and iOS version."), model, CLTMChipName(), ios] :
+                CLTMLocalized(@"The device or offset profile could not be verified. No default profile was selected and no kernel offset was applied.");
+            UIAlertController *done = [UIAlertController alertControllerWithTitle:(valid ? CLTMLocalized(@"Device recognized") : CLTMLocalized(@"Device scan failed"))
+                message:message preferredStyle:UIAlertControllerStyleAlert];
+            [done addAction:[UIAlertAction actionWithTitle:CLTMLocalized(@"OK") style:UIAlertActionStyleDefault handler:nil]];
+            [self presentViewController:done animated:YES completion:nil];
+        }];
+    });
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    static BOOL scanStartedThisSession = NO;
+    if (!scanStartedThisSession) {
+        scanStartedThisSession = YES;
+        [self cltm_scanDeviceOnceIfNeeded];
+    }
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    if (![self.view isKindOfClass:[UITableView class]]) return;
+    UITableView *table = (UITableView *)self.view;
+    NSBundle *bundle = CLTMControllerBundle(self);
+    NSString *path = [bundle pathForResource:@"CLTMBanner" ofType:@"png"];
+    UIImage *banner = path ? [UIImage imageWithContentsOfFile:path] : nil;
+    if (!banner) return;
+    CGFloat width = table.bounds.size.width;
+    CGFloat height = width * (banner.size.height / banner.size.width);
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    button.frame = CGRectMake(16, 8, width - 32, height);
+    button.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    button.clipsToBounds = YES;
+    button.layer.cornerRadius = 12.0;
+    [button setBackgroundImage:banner forState:UIControlStateNormal];
+    [button addTarget:self action:@selector(openCLTMDeviceInfo) forControlEvents:UIControlEventTouchUpInside];
+    UIView *header = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, width, height + 16)] autorelease];
+    header.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [header addSubview:button];
+    table.tableHeaderView = header;
+}
+
+- (void)openCLTMDeviceInfo {
+    CLTMDeviceInfoController *controller = [[[CLTMDeviceInfoController alloc] init] autorelease];
+    [self.navigationController pushViewController:controller animated:YES];
+}
 
 - (void)confirmUserspaceReboot {
     UIAlertController *alert =

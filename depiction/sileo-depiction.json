@@ -1,0 +1,25 @@
+{
+  "class": "DepictionTabView",
+  "tabs": [
+    {
+      "tabname": "Details",
+      "class": "DepictionStackView",
+      "views": [
+        {
+          "class": "DepictionImageView",
+          "URL": "assets/CLTMBanner.png",
+          "alignment": "center",
+          "cornerRadius": 12
+        },
+        {
+          "class": "DepictionHeaderView",
+          "title": "CLTM Disabler Pro"
+        },
+        {
+          "class": "DepictionMarkdownView",
+          "markdown": "Device performance controls and device information. Tap the banner in Settings to view the detected model, chip, iOS version, tweak version, and built-in CPU/GPU MHz presets."
+        }
+      ]
+    }
+  ]
+}
