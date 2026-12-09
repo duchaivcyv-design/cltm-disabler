@@ -14,6 +14,7 @@
 extern char **environ;
 
 static char kCLTMDangerWarnedKey;
+static char kCLTMScanStartedKey;
 
 @interface PSSpecifier : NSObject
 + (id)preferenceSpecifierNamed:(NSString *)title
@@ -662,11 +663,13 @@ static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
 - (void)cltm_scanDeviceOnceIfNeeded {
     NSString *model = CLTMDeviceModel();
     NSString *ios = [[UIDevice currentDevice] systemVersion] ?: @"Unknown";
-    NSString *cacheKey = [NSString stringWithFormat:@"CLTMDeviceScan.v1.%@.%@", model, ios];
+    NSString *cacheKey = [NSString stringWithFormat:@"CLTMDeviceScan.v2.%@.%@", model, ios];
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     NSDictionary *cached = [defaults dictionaryForKey:cacheKey];
+    // A completed scan (successful or not) is performed only once for this
+    // exact model + iOS version. A new OS build naturally gets a new cache key.
     if ([cached isKindOfClass:[NSDictionary class]] &&
-        [[cached objectForKey:@"scanValid"] boolValue]) return;
+        [cached objectForKey:@"scanDate"] != nil) return;
 
     // Avoid blocking Settings while collecting basic hardware identifiers.
     UIAlertController *scan = [UIAlertController alertControllerWithTitle:CLTMLocalized(@"Scanning device")
@@ -698,10 +701,10 @@ static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
             @"gpuProfileAvailable": @(gpuBase != 0),
             @"scanDate": [NSDate date]
         };
-        if (valid) {
-            [defaults setObject:result forKey:cacheKey];
-            [defaults synchronize];
-        }
+        // Persist the result even when unsupported, so opening Settings does
+        // not repeatedly rescan. No default offset is selected on failure.
+        [defaults setObject:result forKey:cacheKey];
+        [defaults synchronize];
         if (self.presentedViewController == scan) [scan dismissViewControllerAnimated:YES completion:^{
             NSString *message = valid ?
                 [NSString stringWithFormat:CLTMLocalized(@"Device: %@\nChip: %@\niOS: %@\nCPU/GPU profile: matched\n\nThe matching profile is cached for this device and iOS version."), model, CLTMChipName(), ios] :
@@ -716,34 +719,76 @@ static NSInteger CLTMCellTypeFromString(NSString *cellStr) {
 
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
-    static BOOL scanStartedThisSession = NO;
-    if (!scanStartedThisSession) {
-        scanStartedThisSession = YES;
-        [self cltm_scanDeviceOnceIfNeeded];
+    NSNumber *started = objc_getAssociatedObject(self, &kCLTMScanStartedKey);
+    if (![started boolValue]) {
+        objc_setAssociatedObject(self, &kCLTMScanStartedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        // Let Preferences finish presenting the root controller before showing
+        // the scan dialog; otherwise UIKit may reject the presentation.
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (self.view.window && !self.presentedViewController)
+                [self cltm_scanDeviceOnceIfNeeded];
+        });
     }
+}
+
+- (void)cltm_installBannerIfPossible {
+    if (![self.view isKindOfClass:[UITableView class]]) return;
+    UITableView *table = (UITableView *)self.view;
+    if ([table.tableHeaderView viewWithTag:73021]) return;
+
+    NSBundle *bundle = CLTMControllerBundle(self);
+    NSString *path = [bundle pathForResource:@"CLTMBanner" ofType:@"png"];
+    if (!path) path = [bundle pathForResource:@"CLTMBanner" ofType:@"png" inDirectory:@"Resources"];
+    if (!path) {
+        NSArray *candidates = @[
+            @"/var/jb/Library/PreferenceBundles/CLTMDisablerPrefs.bundle/CLTMBanner.png",
+            @"/Library/PreferenceBundles/CLTMDisablerPrefs.bundle/CLTMBanner.png"
+        ];
+        for (NSString *candidate in candidates) {
+            if ([[NSFileManager defaultManager] fileExistsAtPath:candidate]) { path = candidate; break; }
+        }
+    }
+    UIImage *banner = path ? [UIImage imageWithContentsOfFile:path] : nil;
+    if (!banner) {
+        NSLog(@"[CLTM] Banner resource missing. Bundle=%@", bundle.bundlePath);
+        return;
+    }
+
+    CGFloat width = MAX(table.bounds.size.width, [UIScreen mainScreen].bounds.size.width);
+    CGFloat height = width * (banner.size.height / banner.size.width);
+    height = MIN(height, 150.0);
+    UIView *header = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, width, height + 20)] autorelease];
+    header.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    button.tag = 73021;
+    button.frame = CGRectMake(16, 10, width - 32, height);
+    button.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    button.clipsToBounds = YES;
+    button.layer.cornerRadius = 12.0;
+    button.accessibilityLabel = CLTMLocalized(@"Open device information");
+    [button setBackgroundImage:banner forState:UIControlStateNormal];
+    [button addTarget:self action:@selector(openCLTMDeviceInfo) forControlEvents:UIControlEventTouchUpInside];
+    [header addSubview:button];
+    table.tableHeaderView = header;
+    NSLog(@"[CLTM] Settings banner installed from %@", path);
 }
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    if (![self.view isKindOfClass:[UITableView class]]) return;
-    UITableView *table = (UITableView *)self.view;
-    NSBundle *bundle = CLTMControllerBundle(self);
-    NSString *path = [bundle pathForResource:@"CLTMBanner" ofType:@"png"];
-    UIImage *banner = path ? [UIImage imageWithContentsOfFile:path] : nil;
-    if (!banner) return;
-    CGFloat width = table.bounds.size.width;
-    CGFloat height = width * (banner.size.height / banner.size.width);
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
-    button.frame = CGRectMake(16, 8, width - 32, height);
-    button.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    button.clipsToBounds = YES;
-    button.layer.cornerRadius = 12.0;
-    [button setBackgroundImage:banner forState:UIControlStateNormal];
-    [button addTarget:self action:@selector(openCLTMDeviceInfo) forControlEvents:UIControlEventTouchUpInside];
-    UIView *header = [[[UIView alloc] initWithFrame:CGRectMake(0, 0, width, height + 16)] autorelease];
-    header.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    [header addSubview:button];
-    table.tableHeaderView = header;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self cltm_installBannerIfPossible];
+        [self.view setNeedsLayout];
+        [self.view layoutIfNeeded];
+    });
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    if ([self.view isKindOfClass:[UITableView class]]) {
+        UITableView *table = (UITableView *)self.view;
+        if (!table.tableHeaderView || ![table.tableHeaderView viewWithTag:73021])
+            [self cltm_installBannerIfPossible];
+    }
 }
 
 - (void)openCLTMDeviceInfo {

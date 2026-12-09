@@ -218,6 +218,7 @@ for REQUIRED_FILE in \
     "$PREF_BUNDLE/Normal.plist" \
     "$PREF_BUNDLE/Warning.plist" \
     "$PREF_BUNDLE/Danger.plist" \
+    "$PREF_BUNDLE/CLTMBanner.png" \
     "$PREF_ENTRY/CLTMDisabler.plist"; do
     [ -f "$REQUIRED_FILE" ] || {
         echo "ERROR: missing required Preferences file: $REQUIRED_FILE"
